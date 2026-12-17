@@ -1,0 +1,6 @@
+[project]
+name = "email-service"
+version = "0.3.1"
+
+[tool.poetry.dependencies]
+aiokafka = "^0.10"

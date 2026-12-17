@@ -1,0 +1,13 @@
+version: 1
+name: conformance
+roots:
+  - path: accounting
+    name: accounting
+  - path: checkout
+    name: checkout
+  - path: email
+    name: email
+  - path: payments
+    name: payments
+  - path: web
+    name: web

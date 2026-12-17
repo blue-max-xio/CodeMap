@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { conformance, projectRoot, tempCopy } from '../helpers.js';
+
+const bin = path.join(projectRoot, 'bin/codemap.js');
+
+function cli(args, cwd) {
+  return execFileSync(process.execPath, [bin, ...args], { cwd, encoding: 'utf8', env: { ...process.env, CODEMAP_DEBUG: '' } });
+}
+
+function mcp(root, requests) {
+  const input = requests.map((request) => JSON.stringify(request)).join('\n');
+  const output = execFileSync(process.execPath, [bin, 'mcp', root], { input: `${input}\n`, encoding: 'utf8' });
+  return output
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+test('init writes a config and scan produces a map', () => {
+  const dir = fs.mkdtempSync(path.join(projectRoot, '.tmp-cli-'));
+  fs.cpSync(conformance, dir, { recursive: true });
+  fs.rmSync(path.join(dir, '.codemap'), { recursive: true, force: true });
+  try {
+    cli(['init', '--yes'], dir);
+    const config = fs.readFileSync(path.join(dir, '.codemap/config.yaml'), 'utf8');
+    assert.match(config, /roots:/);
+    cli(['scan', '--no-open'], dir);
+    const map = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/map.json'), 'utf8'));
+    assert.equal(map.schema, 'codemap/1');
+    assert.equal(map.repos.length, 5);
+    assert.ok(fs.existsSync(path.join(dir, '.codemap/map.md')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('flag suppresses an edge and --undo brings it back', () => {
+  const dir = tempCopy(conformance);
+  try {
+    cli(['scan', '--no-open'], dir);
+    const map = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/map.json'), 'utf8'));
+    const edge = map.edges.find((item) => item.type === 'calls');
+    cli(['flag', edge.id, dir], dir);
+    const suppressed = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/map.json'), 'utf8'));
+    assert.ok(!suppressed.edges.some((item) => item.id === edge.id));
+    cli(['flag', edge.id, '--undo', dir], dir);
+    const restored = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/map.json'), 'utf8'));
+    assert.ok(restored.edges.some((item) => item.id === edge.id));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the MCP server answers contract questions with sources', () => {
+  const dir = tempCopy(conformance);
+  try {
+    cli(['scan', '--no-open'], dir);
+    const responses = mcp(dir, [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'callers_of', arguments: { route: 'POST /api/v1/orders' } } },
+      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'who_publishes', arguments: { topic: 'order.placed' } } },
+      { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'edge_evidence', arguments: { edge_id: 'e:nope' } } },
+    ]);
+    const byId = new Map(responses.map((response) => [response.id, response]));
+
+    const init = byId.get(1).result;
+    assert.equal(init.serverInfo.name, 'codemap');
+
+    const tools = byId.get(2).result.tools.map((tool) => tool.name);
+    for (const name of ['map_overview', 'who_publishes', 'who_consumes', 'callers_of', 'writers_of', 'impact_of', 'edge_evidence']) {
+      assert.ok(tools.includes(name), `missing tool ${name}`);
+    }
+
+    const callers = JSON.parse(byId.get(3).result.content[0].text);
+    assert.equal(callers.callers.length, 1);
+    assert.equal(callers.callers[0].service, 'service:web');
+    assert.ok(callers.callers[0].sources.length >= 2);
+
+    const publishers = JSON.parse(byId.get(4).result.content[0].text);
+    assert.equal(publishers.publishers.length, 1);
+    assert.equal(publishers.publishers[0].service, 'service:checkout');
+
+    const missing = JSON.parse(byId.get(5).result.content[0].text);
+    assert.match(missing.error, /no edge/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

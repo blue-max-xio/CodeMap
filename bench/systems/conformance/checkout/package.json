@@ -1,0 +1,1 @@
+{"name": "checkout", "version": "2.1.0", "workspaces": ["packages/*"], "dependencies": {"express": "^4", "axios": "^1", "kafkajs": "^2"}}

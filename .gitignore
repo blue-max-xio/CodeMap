@@ -1,6 +1,6 @@
 node_modules/
-codemap.html
-codemap.json
+.codemap/.cache/
+.codemap/viewer.html
+.tmp-cli-*/
 *.log
-.DS_Store
-.agent_tmp/
+.agents_tmp/

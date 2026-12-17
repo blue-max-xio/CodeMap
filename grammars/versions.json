@@ -1,0 +1,17 @@
+{
+  "source": "tree-sitter-wasms@0.1.13",
+  "grammars": {
+    "typescript": {
+      "file": "tree-sitter-typescript.wasm",
+      "bytes": 2342690
+    },
+    "tsx": {
+      "file": "tree-sitter-tsx.wasm",
+      "bytes": 2411272
+    },
+    "python": {
+      "file": "tree-sitter-python.wasm",
+      "bytes": 476105
+    }
+  }
+}

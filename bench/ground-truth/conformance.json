@@ -1,0 +1,79 @@
+{
+  "system": "conformance",
+  "description": "Five services, two languages, HTTP + Kafka + env + a shared workspace package. Edges here were read from the fixture sources by hand, not from the extractor.",
+  "nodes": {
+    "services": ["accounting", "checkout", "email", "payments", "web"],
+    "routes": [
+      { "service": "web", "method": "POST", "path": "/orders" },
+      { "service": "web", "method": "GET", "path": "/health" },
+      { "service": "checkout", "method": "POST", "path": "/api/v1/orders" },
+      { "service": "payments", "method": "POST", "path": "/api/payments/charge" },
+      { "service": "payments", "method": "GET", "path": "/health" }
+    ],
+    "topics": ["order.placed", "email.queued"],
+    "env": ["CHECKOUT_URL", "PAYMENTS_URL", "DB_URL", "KAFKA_BROKERS", "RETRY_LIMIT"],
+    "packages": ["@acme/shared"]
+  },
+  "edges": [
+    { "from": "service:web", "to": "route:checkout:POST /api/v1/orders", "type": "calls", "evidence": "static" },
+    { "from": "service:checkout", "to": "route:payments:POST /api/payments/charge", "type": "calls", "evidence": "inferred" },
+    { "from": "service:checkout", "to": "topic:order.placed", "type": "publishes", "evidence": "inferred" },
+    { "from": "service:accounting", "to": "topic:order.placed", "type": "consumes", "evidence": "static" },
+    { "from": "service:email", "to": "topic:email.queued", "type": "publishes", "evidence": "static" },
+    { "from": "service:email", "to": "topic:email.queued", "type": "consumes", "evidence": "static" },
+    { "from": "service:checkout", "to": "package:@acme/shared", "type": "imports", "evidence": "static" },
+    { "from": "service:checkout", "to": "env:PAYMENTS_URL", "type": "configures", "evidence": "static" },
+    { "from": "service:checkout", "to": "env:PAYMENTS_URL", "type": "reads-env", "evidence": "static" },
+    { "from": "service:checkout", "to": "env:KAFKA_BROKERS", "type": "configures", "evidence": "static" },
+    { "from": "service:checkout", "to": "env:RETRY_LIMIT", "type": "configures", "evidence": "static" },
+    { "from": "service:web", "to": "env:CHECKOUT_URL", "type": "configures", "evidence": "static" },
+    { "from": "service:web", "to": "env:CHECKOUT_URL", "type": "reads-env", "evidence": "static" },
+    { "from": "service:payments", "to": "env:DB_URL", "type": "configures", "evidence": "static" },
+    { "from": "service:payments", "to": "env:DB_URL", "type": "reads-env", "evidence": "static" }
+  ],
+  "findings": [
+    "env_conflicting_defaults:env:DB_URL",
+    "env_defined_unused:env:KAFKA_BROKERS",
+    "env_defined_unused:env:RETRY_LIMIT",
+    "route_without_callers:route:web:GET /health",
+    "route_without_callers:route:web:POST /orders",
+    "route_without_callers:route:payments:GET /health"
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Who calls POST /api/v1/orders?",
+      "tool": "callers_of",
+      "args": { "route": "POST /api/v1/orders" },
+      "expect": { "callers": ["service:web"], "ambiguous": false }
+    },
+    {
+      "id": "q2",
+      "question": "Who publishes order.placed?",
+      "tool": "who_publishes",
+      "args": { "topic": "order.placed" },
+      "expect": { "publishers": ["service:checkout"] }
+    },
+    {
+      "id": "q3",
+      "question": "Who consumes order.placed?",
+      "tool": "who_consumes",
+      "args": { "topic": "order.placed" },
+      "expect": { "consumers": ["service:accounting"] }
+    },
+    {
+      "id": "q4",
+      "question": "What breaks if PAYMENTS_URL changes?",
+      "tool": "impact_of",
+      "args": { "node": "env:PAYMENTS_URL", "depth": 2 },
+      "expect": { "affected": ["service:checkout", "route:payments:POST /api/payments/charge"] }
+    },
+    {
+      "id": "q5",
+      "question": "Which services read DB_URL?",
+      "tool": "map_overview",
+      "args": {},
+      "expect": {}
+    }
+  ]
+}

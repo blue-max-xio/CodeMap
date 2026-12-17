@@ -1,0 +1,36 @@
+import { green, line, red, yellow } from '../util/log.js';
+import { codemapPaths } from '../core/config.js';
+import { readMap } from '../core/format.js';
+import { addCorrection, removeCorrection } from '../core/corrections.js';
+import { runScan } from '../core/scan.js';
+
+export async function runFlagCommand({ root, edgeId, undo = false, reason = null }) {
+  const paths = codemapPaths(root);
+  const map = readMap(paths.map);
+  if (!map) {
+    line(red('no map yet: run codemap scan first'));
+    return { ok: false };
+  }
+
+  if (!undo && !map.edges.some((edge) => edge.id === edgeId)) {
+    const sample = map.edges.slice(0, 5).map((edge) => edge.id);
+    line(red(`no edge ${edgeId} in the current map`));
+    if (sample.length) line(`known ids: ${sample.join(', ')} …`);
+    return { ok: false };
+  }
+
+  if (undo) {
+    const { removed } = removeCorrection(root, { edgeId });
+    const result = await runScan({ root });
+    line(`${green('restored')} ${edgeId} ${removed ? '' : yellow('(no correction found)')}`);
+    line(`edges now: ${result.map.stats.edges} (${result.map.stats.suppressed} suppressed)`);
+    return { ok: true, removed };
+  }
+
+  addCorrection(root, { edgeId, action: 'suppress', reason });
+  const result = await runScan({ root });
+  line(`${green('suppressed')} ${edgeId}`);
+  line(`edges now: ${result.map.stats.edges} (${result.map.stats.suppressed} suppressed)`);
+  line('undo with: codemap flag --undo ' + edgeId);
+  return { ok: true };
+}

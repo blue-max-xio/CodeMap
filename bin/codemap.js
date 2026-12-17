@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-import { main } from '../src/cli.js';
+import { run } from '../src/cli/index.js';
 
-main(process.argv.slice(2)).catch((err) => {
-  console.error(`codemap: ${err?.message || err}`);
-  if (process.env.CODEMAP_DEBUG) console.error(err?.stack);
-  process.exit(1);
+run(process.argv.slice(2)).then((code) => {
+  if (code !== 0) process.exitCode = code;
 });

@@ -1,0 +1,11 @@
+services:
+  checkout:
+    environment:
+      - PAYMENTS_URL=http://payments:8001
+      - RETRY_LIMIT=3
+  payments:
+    environment:
+      DB_URL: postgres://payments-db/payments
+  web:
+    environment:
+      CHECKOUT_URL: http://checkout:8000

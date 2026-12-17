@@ -1,7 +1,7 @@
 {
   "name": "codemap",
-  "version": "0.1.0",
-  "description": "A living map of any codebase: browsable for humans, queryable by AI agents.",
+  "version": "0.2.0",
+  "description": "A cross-repo contract map: HTTP routes, Kafka topics, env vars and shared packages, with evidence for every edge",
   "type": "module",
   "bin": {
     "codemap": "bin/codemap.js"
@@ -9,26 +9,36 @@
   "files": [
     "bin",
     "src",
-    "README.md"
+    "grammars",
+    "docs/format.md",
+    "docs/extractors.md",
+    "docs/viewer.png",
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test \"test/**/*.test.js\"",
+    "bench": "node bench/runner/run.js conformance",
+    "vendor": "node scripts/vendor-grammars.js"
+  },
+  "dependencies": {
+    "chokidar": "^6.0.1",
+    "web-tree-sitter": "^0.20.8",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "tree-sitter-wasms": "^0.1.13"
   },
   "keywords": [
-    "codebase",
-    "architecture",
-    "dependency-graph",
     "mcp",
-    "ai-agents",
-    "code-navigation",
-    "onboarding"
+    "architecture",
+    "microservices",
+    "kafka",
+    "contracts",
+    "ai-agents"
   ],
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/codemap-dev/codemap.git"
-  }
+  "license": "MIT"
 }

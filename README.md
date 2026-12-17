@@ -1,141 +1,206 @@
 # codemap
 
-**A living map of any codebase — browsable for humans, queryable by AI agents.**
+**A cross-repo contract map that only claims what it can point at.**
 
-Point it at a repo, get an interactive architecture map in one second. Then hand the same map to your AI coding agent over MCP so it stops re-reading 40,000 files to answer "how does auth work here".
+Architecture tools tell you what your services are supposed to talk about.
+Agents then repeat it with confidence. `codemap` starts from the other end: it
+reads the code, finds the places where one service names another — an HTTP call,
+a Kafka topic, an env var, a shared package — links them across repositories,
+and attaches the exact file and line that justifies each link.
 
-```bash
-npx codemap .
-```
+Every edge in the map is one of four things:
 
-Zero dependencies. No build step. No config. No accounts. Works offline.
+| class | means | example |
+| --- | --- | --- |
+| `static` | both ends are literal and matched exactly | `web` calls `POST /api/v1/orders`; the base URL comes from `CHECKOUT_URL=http://checkout:8000` |
+| `inferred` | joined through a heuristic, and the heuristic is named | a topic held in a const; a path matched by suffix because the base URL was unresolved |
+| `tested` | a consumer-side test names the route or topic; the original class is kept in `base_evidence` | |
+| `observed` | reserved for runtime traces | not written yet |
 
-![codemap map view](docs/map.png)
+An edge that cannot be classified is not written. That is the point: the map is
+allowed to say "I don't know", which is what makes the rest of it worth reading.
 
-## Why
-
-Two things happen in every codebase, constantly:
-
-1. **Humans** join, forget, and re-discover the same architecture. Docs rot within weeks. `git blame` tells you *who*, never *why*.
-2. **Agents** burn tokens re-reading the same files every session, then guess at structure anyway.
-
-Both problems are the same problem: nobody has a current, machine-readable model of how the code hangs together. codemap builds one, in one pass, from the source you already have.
-
-## What you get
-
-- **An interactive map** — files as nodes, imports as edges, sized by real import centrality (PageRank), clustered by module. Search, pan, zoom, click any file for its symbols, importers and dependencies.
-- **Hotspots** — files that are *both* heavily depended on *and* frequently changed. That intersection is where bugs live, and it's invisible to `git log` or a dependency graph alone.
-- **Import cycles** — strongly connected components in your import graph, not just direct two-file loops.
-- **Unreferenced files** — nothing imports them. Cleanup candidates, or missing wiring.
-- **Module overview** — directory-level architecture: what exists, how big it is, what imports what.
-- **An MCP server** — the same model, exposed as tools your agent can call.
-
-![file detail](docs/detail.png)
-
-## Install
+## Quickstart
 
 ```bash
-npx codemap .              # build ./codemap.html and open it
-npx codemap stats .        # terminal summary, no browser
-npx codemap mcp .          # run the MCP server on stdio
+npx -y codemap init      # finds roots, writes .codemap/config.yaml
+npx -y codemap scan      # writes .codemap/map.json + map.md, opens the viewer
 ```
 
-Or install it:
+```
+accounting + checkout + email + payments + web
+  services  5
+  routes    5
+  topics    2
+  env vars  5
+  packages  1
+  files     18
+
+Edges by evidence
+  static    13
+  inferred   2
+  tested     0
+```
+
+## Ask it from an agent
 
 ```bash
-npm i -g codemap
+claude mcp add codemap -- npx -y codemap mcp /path/to/system
 ```
 
-## Give your agent the map
-
-This is the part that pays for itself. codemap exposes the map over the Model Context Protocol, so any MCP-capable agent (Claude Code, Cursor, Windsurf, Codex, your own SDK agent) can ask structural questions instead of grepping.
-
-```bash
-codemap init .
-```
-
-```
-Claude Code
-  claude mcp add codemap -- npx -y codemap mcp /path/to/repo
-```
+Any MCP client works:
 
 ```json
+{ "mcpServers": { "codemap": { "command": "npx", "args": ["-y", "codemap", "mcp", "/path/to/system"] } } }
+```
+
+Seven tools, each answering with ids, evidence and source lines:
+
+| tool | question |
+| --- | --- |
+| `map_overview` | services, contract counts, edges by evidence, current findings |
+| `who_publishes` | who emits this Kafka topic |
+| `who_consumes` | who reads it, and in which consumer group |
+| `callers_of` | who calls this HTTP route |
+| `writers_of` | who writes this table (`supported: false` in v1 — it says so) |
+| `impact_of` | everything affected by changing a node, with per-hop evidence and caveats |
+| `edge_evidence` | the source lines behind one edge, and whether a cited line has gone stale |
+
+`impact_of` reports each hop with its evidence class and adds a caveat sentence
+for every `inferred` hop, so an agent can quote the uncertainty instead of
+smoothing it over.
+
+```
 {
-  "mcpServers": {
-    "codemap": {
-      "command": "npx",
-      "args": ["-y", "codemap", "mcp", "/path/to/repo"]
+  "topic": "topic:order.placed",
+  "consumers": [
+    {
+      "service": "service:accounting",
+      "edge_id": "e:abae88d3e286",
+      "evidence": "static",
+      "confidence": "high",
+      "sources": [{ "repo": "accounting", "file": "app/consumer.py", "line": 4 }]
     }
-  }
+  ]
 }
 ```
 
-Tools exposed:
+## The viewer
 
-| Tool | What it answers |
-| --- | --- |
-| `map_overview` | Size, languages, most important files, cycles, top external deps, modules |
-| `search_symbols` | Where is `parseToken` defined? File + line, no grep |
-| `file_info` | Symbols, imports, importers, churn, importance for one file |
-| `dependents` | What breaks if I change this file (transitive) |
-| `dependencies` | What this file pulls in (transitive) |
-| `hotspots` | Where to spend review attention |
-| `unreferenced_files` | Dead code candidates |
-| `module_map` | Directory-level architecture |
+![the codemap viewer](docs/viewer.png)
 
-An agent that calls `file_info` once learns what a file exports, what imports it, and how volatile it is — for a few hundred tokens instead of a full-file read.
+`codemap view` serves a self-contained page: services in violet, routes green,
+topics amber, env vars blue, packages pink. Solid lines are `static`, dashed
+amber lines are `inferred`, tested edges carry a green dot. Filters hide a class
+or a node type; clicking a node or an edge opens its sources.
 
-## Languages
+Wrong edge? Flag it. The viewer, `codemap flag <edge-id>` and
+`codemap flag --undo <edge-id>` all write `.codemap/corrections.json`, which is
+applied to `map.json` by id and counted in `stats.suppressed`. Corrections
+survive rescans, and the id is a hash of the two ends, so it survives until
+those ends actually change.
 
-TypeScript · JavaScript · Python · Go · Rust · Java · Kotlin · C# · Ruby · PHP · C · C++ · Swift · Scala
+## Findings
 
-Parsing is heuristic and dependency-free (regex + brace/indent tracking), which is why it starts instantly and installs nothing. It is not a compiler: it will occasionally miss a dynamically constructed import or a macro-generated symbol. Resolution *is* module-aware where it matters — `tsconfig` path aliases, `go.mod` modules, relative Python packages, Rust `crate::`/`super::`, JVM package paths.
+Derived after corrections, sorted by severity:
 
-## Options
+`event_without_consumers` · `event_without_publishers` · `route_ambiguous` ·
+`env_conflicting_defaults` · `package_version_skew` · `route_without_callers` ·
+`env_read_undefined` · `env_defined_unused` · `package_without_importers`
 
-```
-codemap [command] [dir]
+The interesting ones need more than one repository. `env_conflicting_defaults`
+only exists because `.env.example` and `docker-compose.yml` disagree about
+`DB_URL`, and `event_without_consumers` only exists because the publisher and
+the missing consumer live in different repos.
 
-  build [dir]      Build the interactive map (default) → codemap.html
-  stats [dir]      Print an architecture summary in the terminal
-  mcp [dir]        Run an MCP server so AI agents can query the map
-  init [dir]       Print setup snippets for your agent
-
-  -o, --out <file>   Output path (default: ./codemap.html)
-      --json         Also write the raw graph next to the HTML
-      --open         Open the map when done
-      --since <date> Git history window for churn (default: "24 months ago")
-```
-
-## How it works
-
-1. **Walk** the repo, honouring `.gitignore` and `.codemapignore`.
-2. **Parse** each file for top-level symbols and import specifiers.
-3. **Resolve** every import to a file in the repo (or classify it as external).
-4. **Score** the graph: PageRank over import edges, in/out degree, Tarjan SCCs for cycles, `git log` churn per file.
-5. **Render** one self-contained HTML file with the graph embedded, or serve the model over MCP.
-
-Nothing leaves your machine. No network calls. No telemetry.
-
-## Development
+## Updates
 
 ```bash
-npm test        # node's built-in test runner, no dependencies
+codemap update           # incremental; only changed files are re-read
+codemap update --watch   # follow edits
+```
+
+Facts are cached per file by content hash and extractor version. Edges are
+always re-linked globally, because a per-file edge is not a thing. If nothing
+changed, nothing is written: the map file stays byte-identical, so it is safe to
+commit and diff.
+
+## How the join works
+
+A cross-repo call is `static` only when the base URL resolves without guessing.
+`codemap` reads the *value* of the base-URL variable, because a base URL points
+at the callee:
+
+```ts
+// web/src/index.ts
+const checkout = process.env.CHECKOUT_URL;
+await axios.post(`${checkout}/api/v1/orders`, body);
+```
+
+```dotenv
+# web/.env
+CHECKOUT_URL=http://checkout:8000
+```
+
+That resolves to one service, the path and method match exactly one route, and
+the edge is written as `static`/`high` with both source lines. When the path
+cannot be matched exactly, the map falls back to a path suffix and downgrades
+the edge to `inferred`/`low`, saying so in `attrs.reason`. When two routes match
+equally well it picks one, records the other in `attrs.alternatives`, and emits
+a `route_ambiguous` finding.
+
+The ladder, the per-language patterns and the config-file rules are in
+[docs/extractors.md](docs/extractors.md). The file format, node grammar,
+evidence table and findings are in [docs/format.md](docs/format.md).
+
+## Bench
+
+`bench/systems/conformance` is a five-service system (TypeScript + Python,
+HTTP + Kafka + env + a workspace package) with hand-written ground truth: 15
+edges, 6 findings, 5 agent questions.
+
+```bash
+node bench/runner/run.js conformance
 ```
 
 ```
-bin/codemap.js      CLI entry
-src/cli.js          command dispatch + terminal output
-src/walk.js         file discovery, ignore rules
-src/parser.js       per-language symbol/import extraction
-src/resolve.js      import specifier → repo file
-src/graph.js        graph build, PageRank, cycles, hotspots
-src/git.js          commit churn per file
-src/render.js       self-contained HTML output
-src/assets/         the map UI (vanilla canvas, no framework)
-src/mcp.js          MCP stdio server
+conformance
+  edges    precision 100.0%  recall 100.0%  (15 found, 15 expected)
+  questions 5/5
 ```
 
-## License
+The runner fails on a missed edge, an invented edge, a wrong evidence class, or
+a wrong answer, and it runs inside the test suite, so the benchmark cannot rot
+quietly. One system is a start, not a claim about every codebase.
 
-MIT
+## Limits
+
+* Two languages today: TypeScript/JavaScript and Python. The parser layer is
+  language-agnostic; each new language needs a grammar plus an extractor pair.
+* No runtime traces. `observed` exists in the format but nothing writes it.
+* No tables, gRPC, GraphQL, SQS, Redis, or WebSockets.
+* Routes assembled at runtime come out `computed` and stay `inferred`.
+* A callee only reachable through a name that appears in no `.env`, compose file
+  or literal is invisible until you correct it.
+
+## Layout
+
+```
+src/core/      config, hashing, walking, fact cache, link, evidence, findings, corrections, impact
+src/extract/   tree-sitter layer, JS/TS + Python extractors, config-file extractors
+src/cli/       init, scan, update, view, flag
+src/view/      HTML renderer and canvas app
+src/mcp/       MCP server and tools (also used by the bench runner)
+bench/         conformance system, ground truth, runner
+test/          extractor, linker, scan-pipeline and CLI/MCP tests
+```
+
+No build step. Grammars are vendored as WASM and loaded from `grammars/`, so
+nothing is compiled or downloaded at install time.
+
+```bash
+node --test test/**/*.test.js
+node bench/runner/run.js
+```
+
+MIT.
