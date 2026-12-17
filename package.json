@@ -1,0 +1,34 @@
+{
+  "name": "codemap",
+  "version": "0.1.0",
+  "description": "A living map of any codebase: browsable for humans, queryable by AI agents.",
+  "type": "module",
+  "bin": {
+    "codemap": "bin/codemap.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "codebase",
+    "architecture",
+    "dependency-graph",
+    "mcp",
+    "ai-agents",
+    "code-navigation",
+    "onboarding"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codemap-dev/codemap.git"
+  }
+}

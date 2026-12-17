@@ -1,0 +1,6 @@
+node_modules/
+codemap.html
+codemap.json
+*.log
+.DS_Store
+.agent_tmp/
