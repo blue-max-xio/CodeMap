@@ -12,8 +12,7 @@ draw the edge.
 ![the codemap viewer](docs/viewer.png)
 
 ```
-$ codemap mcp ../my-platform
-impact_of("topic:order.placed")
+# from an MCP client: impact_of("topic:order.placed")
 {
   "affected": [
     { "name": "accounting", "via": { "type": "consumes",  "evidence": "static",   "confidence": "high"   } },
@@ -25,7 +24,7 @@ impact_of("topic:order.placed")
 }
 ```
 
-Trimmed for width. The `static` hop cites `accounting/app/consumer.py:4`; the
+Trimmed for width; these are tool results, not shell commands. The `static` hop cites `accounting/app/consumer.py:4`; the
 `inferred` hop cites `checkout/src/orders/publish.ts:8` and says out loud that it
 guessed, because the topic name is held in a constant rather than written inline.
 
@@ -36,14 +35,14 @@ that can't be classified is not written. That refusal is the product. Two things
 it does instead of guessing:
 
 ```
-$ writers_of("orders")
+writers_of("orders")
 { "supported": false,
   "reason": "table contracts are not extracted in v1",
   "suggestion": "use callers_of for the HTTP surface in front of this table" }
 ```
 
 ```
-$ edge_evidence("e:bc053ac9771f")
+edge_evidence("e:bc053ac9771f")
 { "evidence": "inferred",
   "snippet": "await producer.send({ topic: ORDER_TOPIC, ... })",
   "attrs": { "topic_ref": "const" } }
