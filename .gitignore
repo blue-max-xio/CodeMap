@@ -4,3 +4,4 @@ node_modules/
 .tmp-cli-*/
 *.log
 .agents_tmp/
+*.tgz

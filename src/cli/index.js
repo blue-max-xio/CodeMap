@@ -72,13 +72,13 @@ function parseArgs(argv) {
 
 export async function run(argv) {
   const options = parseArgs(argv);
-  if (!options.command || options.flags.help) {
-    line(HELP);
-    return 0;
-  }
   if (options.flags.version) {
     const pkg = await import('../../package.json', { with: { type: 'json' } });
     line(pkg.default.version);
+    return 0;
+  }
+  if (!options.command || options.flags.help) {
+    line(HELP);
     return 0;
   }
 

@@ -55,15 +55,4 @@ export function callEvidence({ baseKind, sameRepo, envServiceCount, candidateCou
   return { evidence: 'inferred', confidence: 'low', reason: 'method does not match the route' };
 }
 
-// A consumer-side test only upgrades an edge that the linker already found.
-export function testUpgrade(edge) {
-  if (edge.evidence === 'observed') return edge;
-  return {
-    ...edge,
-    evidence: 'tested',
-    confidence: edge.confidence,
-    attrs: { ...edge.attrs, base_evidence: edge.attrs?.base_evidence || edge.evidence },
-  };
-}
-
 export const CONFIDENCE_ORDER = { high: 3, medium: 2, low: 1 };

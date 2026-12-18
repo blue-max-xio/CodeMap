@@ -27,10 +27,6 @@ export function languageForFile(file) {
   return EXTENSIONS[path.extname(file).toLowerCase()] || null;
 }
 
-export function isSupportedFile(file) {
-  return languageForFile(file) !== null;
-}
-
 let initialised = null;
 const languages = new Map();
 const parsers = new Map();
@@ -69,7 +65,3 @@ export async function parseSource(language, source) {
   return parser.parse(source);
 }
 
-export function resetParsers() {
-  for (const parser of parsers.values()) parser.delete();
-  parsers.clear();
-}

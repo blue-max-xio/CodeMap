@@ -219,17 +219,19 @@ export function edgeEvidence(ctx, edgeId) {
   };
 }
 
-export function flagEdge(root, { edgeId, reason }) {
+export async function flagEdge(root, { edgeId, reason }) {
   const ctx = createContext(root);
   const edge = ctx.map.edges.find((item) => item.id === edgeId);
   if (!edge) return { ok: false, error: `no edge ${edgeId} in the current map` };
-  addCorrection(root, { edgeId, action: 'suppress', reason });
-  return { ok: true };
-}
-
-export async function rescan(root) {
+  addCorrection(root, { edgeId, action: 'suppress', reason: reason || 'flagged through MCP' });
   const result = await runScan({ root });
-  return result;
+  return {
+    ok: true,
+    edge_id: edgeId,
+    suppressed: result.map.stats.suppressed,
+    edges: result.map.stats.edges,
+    correction_file: path.join(codemapPaths(root).dir, 'corrections.json'),
+  };
 }
 
 export const TOOL_DEFINITIONS = [
@@ -287,6 +289,19 @@ export const TOOL_DEFINITIONS = [
     },
   },
   {
+    name: 'flag_edge',
+    description:
+      'Suppress an edge you have checked and found wrong. Writes .codemap/corrections.json and rescans, so the correction survives future scans. Use edge_evidence first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        edge_id: { type: 'string', description: 'edge id, e.g. e:1fd380cc126b' },
+        reason: { type: 'string', description: 'why the edge is wrong; recorded with the correction' },
+      },
+      required: ['edge_id'],
+    },
+  },
+  {
     name: 'edge_evidence',
     description: 'The source lines behind one edge, plus a stale flag when the cited line no longer matches.',
     inputSchema: {
@@ -313,6 +328,8 @@ export function handleTool(ctx, name, args = {}) {
       return impactOfNode(ctx, args.node, args.depth);
     case 'edge_evidence':
       return edgeEvidence(ctx, args.edge_id);
+    case 'flag_edge':
+      return flagEdge(ctx.root, { edgeId: args.edge_id, reason: args.reason });
     default:
       return { error: `unknown tool ${name}` };
   }

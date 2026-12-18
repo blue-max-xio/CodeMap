@@ -43,17 +43,6 @@ export function memberChain(node) {
   return null;
 }
 
-export function callName(call) {
-  const fn = call.childForFieldName('function') || call.childForFieldName('name');
-  const chain = memberChain(fn);
-  return chain ? chain.join('.') : null;
-}
-
-export function callArguments(call) {
-  const args = call.childForFieldName('arguments');
-  return args ? args.namedChildren : [];
-}
-
 const ESCAPES = { n: '\n', t: '\t', r: '\r', '\\': '\\', "'": "'", '"': '"', '`': '`' };
 
 export function stringValue(node) {

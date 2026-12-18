@@ -22,10 +22,6 @@ export function codemapPaths(root) {
   };
 }
 
-export function defaultConfig(name = path.basename(process.cwd())) {
-  return { version: 1, name, roots: [{ path: '.' }] };
-}
-
 export function normalizeConfig(raw, root) {
   const problems = [];
   if (!raw || typeof raw !== 'object') problems.push('config must be a mapping');

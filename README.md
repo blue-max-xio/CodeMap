@@ -54,7 +54,7 @@ Any MCP client works:
 { "mcpServers": { "codemap": { "command": "npx", "args": ["-y", "codemap", "mcp", "/path/to/system"] } } }
 ```
 
-Seven tools, each answering with ids, evidence and source lines:
+Eight tools, each answering with ids, evidence and source lines:
 
 | tool | question |
 | --- | --- |
@@ -65,6 +65,7 @@ Seven tools, each answering with ids, evidence and source lines:
 | `writers_of` | who writes this table (`supported: false` in v1 — it says so) |
 | `impact_of` | everything affected by changing a node, with per-hop evidence and caveats |
 | `edge_evidence` | the source lines behind one edge, and whether a cited line has gone stale |
+| `flag_edge` | suppress an edge you checked and found wrong; writes a correction and rescans |
 
 `impact_of` reports each hop with its evidence class and adds a caveat sentence
 for every `inferred` hop, so an agent can quote the uncertainty instead of

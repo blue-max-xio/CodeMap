@@ -426,6 +426,3 @@ export function summarize(nodes, edges, findings, fileCount, suppressed = 0) {
   };
 }
 
-export function routeIsParamHeavy(path) {
-  return isParamPath(path);
-}

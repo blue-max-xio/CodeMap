@@ -55,6 +55,34 @@ test('flag suppresses an edge and --undo brings it back', () => {
   }
 });
 
+test('flag_edge through MCP suppresses the edge and rescans', () => {
+  const dir = tempCopy(conformance);
+  try {
+    cli(['scan', '--no-open'], dir);
+    const map = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/map.json'), 'utf8'));
+    const edge = map.edges.find((item) => item.type === 'calls' && item.evidence === 'static');
+    const responses = mcp(dir, [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'flag_edge', arguments: { edge_id: edge.id, reason: 'dynamic router' } } },
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'callers_of', arguments: { route: 'POST /api/v1/orders' } } },
+    ]);
+    const byId = new Map(responses.map((response) => [response.id, response]));
+
+    const flagged = JSON.parse(byId.get(2).result.content[0].text);
+    assert.equal(flagged.ok, true);
+    assert.equal(flagged.suppressed, 1);
+    assert.equal(flagged.edges, 14);
+
+    const callers = JSON.parse(byId.get(3).result.content[0].text);
+    assert.deepEqual(callers.callers, []);
+
+    const corrections = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/corrections.json'), 'utf8'));
+    assert.equal(corrections.corrections[0].reason, 'dynamic router');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the MCP server answers contract questions with sources', () => {
   const dir = tempCopy(conformance);
   try {
@@ -65,6 +93,7 @@ test('the MCP server answers contract questions with sources', () => {
       { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'callers_of', arguments: { route: 'POST /api/v1/orders' } } },
       { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'who_publishes', arguments: { topic: 'order.placed' } } },
       { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'edge_evidence', arguments: { edge_id: 'e:nope' } } },
+      { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'flag_edge', arguments: { edge_id: 'e:nope', reason: 'test' } } },
     ]);
     const byId = new Map(responses.map((response) => [response.id, response]));
 
@@ -72,7 +101,7 @@ test('the MCP server answers contract questions with sources', () => {
     assert.equal(init.serverInfo.name, 'codemap');
 
     const tools = byId.get(2).result.tools.map((tool) => tool.name);
-    for (const name of ['map_overview', 'who_publishes', 'who_consumes', 'callers_of', 'writers_of', 'impact_of', 'edge_evidence']) {
+    for (const name of ['map_overview', 'who_publishes', 'who_consumes', 'callers_of', 'writers_of', 'impact_of', 'edge_evidence', 'flag_edge']) {
       assert.ok(tools.includes(name), `missing tool ${name}`);
     }
 
@@ -87,6 +116,10 @@ test('the MCP server answers contract questions with sources', () => {
 
     const missing = JSON.parse(byId.get(5).result.content[0].text);
     assert.match(missing.error, /no edge/);
+
+    const flagged = JSON.parse(byId.get(6).result.content[0].text);
+    assert.equal(flagged.ok, false);
+    assert.match(flagged.error, /no edge/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

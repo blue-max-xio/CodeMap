@@ -4,7 +4,7 @@ import { createContext, handleTool, TOOL_DEFINITIONS } from './tools.js';
 const PROTOCOL_VERSION = '2024-11-05';
 
 export async function runMcpServer({ root, version = '0.2.0' }) {
-  const ctx = createContext(root);
+  let ctx = createContext(root);
   const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 
   const respond = (id, result) => send({ jsonrpc: '2.0', id, result });
@@ -28,7 +28,9 @@ export async function runMcpServer({ root, version = '0.2.0' }) {
     if (method === 'tools/call') {
       const name = params?.name;
       try {
-        const result = handleTool(ctx, name, params?.arguments || {});
+        const result = await handleTool(ctx, name, params?.arguments || {});
+        // A write tool changes map.json; serve the next answer from the new file.
+        if (name === 'flag_edge' && result?.ok) ctx = createContext(root);
         respond(id, {
           content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
           isError: Boolean(result?.error),
@@ -42,6 +44,9 @@ export async function runMcpServer({ root, version = '0.2.0' }) {
   };
 
   const rl = readline.createInterface({ input: process.stdin });
+  // Requests are handled in arrival order: a write tool must finish before the
+  // next read is answered, or the client sees the pre-write map.
+  let queue = Promise.resolve();
   rl.on('line', (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
@@ -52,9 +57,11 @@ export async function runMcpServer({ root, version = '0.2.0' }) {
       send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } });
       return;
     }
-    handle(message).catch((error) => {
-      if (message.id !== undefined) respondError(message.id, -32603, error.message);
-    });
+    queue = queue.then(() =>
+      handle(message).catch((error) => {
+        if (message.id !== undefined) respondError(message.id, -32603, error.message);
+      }),
+    );
   });
 
   return new Promise((resolve) => {
