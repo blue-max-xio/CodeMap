@@ -56,11 +56,11 @@ export function runInit({ cwd, rootOverride = null, assumeYes = false }) {
 
 function printMcp(cwd) {
   heading('Wire this map into your agent');
-  line(`  claude mcp add codemap -- npx -y codemap mcp ${cwd}`);
+  line(`  claude mcp add codemap -- npx -y @antony-bluedev/codemap mcp ${cwd}`);
   line(dim('  any MCP client:'));
   line(
     dim(
-      `  {"mcpServers":{"codemap":{"command":"npx","args":["-y","codemap","mcp","${cwd}"]}}}`,
+      `  {"mcpServers":{"codemap":{"command":"npx","args":["-y","@antony-bluedev/codemap","mcp","${cwd}"]}}}`,
     ),
   );
 }

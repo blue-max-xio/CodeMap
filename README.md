@@ -23,9 +23,14 @@ allowed to say "I don't know", which is what makes the rest of it worth reading.
 ## Quickstart
 
 ```bash
-npx -y codemap init      # finds roots, writes .codemap/config.yaml
-npx -y codemap scan      # writes .codemap/map.json + map.md, opens the viewer
+git clone https://github.com/antony-bluedev/codemap && cd codemap && npm install
+node bin/codemap.js init /path/to/system   # finds roots, writes .codemap/config.yaml
+node bin/codemap.js scan /path/to/system   # writes .codemap/map.json + map.md, opens the viewer
 ```
+
+Once published to npm, the same thing is `npx -y @antony-bluedev/codemap init`.
+The package is scoped because `codemap` is already taken on npm by an unrelated
+project; the binary is still called `codemap`.
 
 ```
 accounting + checkout + email + payments + web
@@ -34,7 +39,7 @@ accounting + checkout + email + payments + web
   topics    2
   env vars  5
   packages  1
-  files     18
+  files     20
 
 Edges by evidence
   static    13
@@ -45,13 +50,13 @@ Edges by evidence
 ## Ask it from an agent
 
 ```bash
-claude mcp add codemap -- npx -y codemap mcp /path/to/system
+claude mcp add codemap -- npx -y @antony-bluedev/codemap mcp /path/to/system
 ```
 
 Any MCP client works:
 
 ```json
-{ "mcpServers": { "codemap": { "command": "npx", "args": ["-y", "codemap", "mcp", "/path/to/system"] } } }
+{ "mcpServers": { "codemap": { "command": "npx", "args": ["-y", "@antony-bluedev/codemap", "mcp", "/path/to/system"] } } }
 ```
 
 Eight tools, each answering with ids, evidence and source lines:
@@ -96,7 +101,7 @@ amber lines are `inferred`, tested edges carry a green dot. Filters hide a class
 or a node type; clicking a node or an edge opens its sources.
 
 Wrong edge? Flag it. The viewer, `codemap flag <edge-id>` and
-`codemap flag --undo <edge-id>` all write `.codemap/corrections.json`, which is
+`codemap flag <edge-id> --undo` all write `.codemap/corrections.json`, which is
 applied to `map.json` by id and counted in `stats.suppressed`. Corrections
 survive rescans, and the id is a hash of the two ends, so it survives until
 those ends actually change.
@@ -200,8 +205,8 @@ No build step. Grammars are vendored as WASM and loaded from `grammars/`, so
 nothing is compiled or downloaded at install time.
 
 ```bash
-node --test test/**/*.test.js
-node bench/runner/run.js
+npm test          # 27 tests: extractors, linker, pipeline, CLI, MCP
+npm run bench     # conformance fixture against hand-written ground truth
 ```
 
 MIT.

@@ -1,5 +1,5 @@
 {
-  "name": "codemap",
+  "name": "@antony-bluedev/codemap",
   "version": "0.2.0",
   "description": "A cross-repo contract map: HTTP routes, Kafka topics, env vars and shared packages, with evidence for every edge",
   "type": "module",

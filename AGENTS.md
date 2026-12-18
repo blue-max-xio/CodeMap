@@ -43,3 +43,10 @@ trips, so it is the one command that proves the pipeline still works.
 * `bench/ground-truth/*.json` is written by hand from the fixture sources. When
   the map and the truth disagree, check the truth first, but never edit it just
   to make a test pass.
+
+## Publishing
+
+The npm package is `@antony-bluedev/codemap` because the unscoped name `codemap`
+belongs to an unrelated project. The binary stays `codemap`. If you change the
+package name, update the MCP snippets printed by `init` and `scan`, or every
+user will be told to run someone else's package.

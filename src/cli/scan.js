@@ -33,7 +33,7 @@ export function printSummary(map, { elapsed, paths, root }) {
   }
   line(`\n${dim(`wrote ${path.relative(root, paths.map)} in ${elapsed} ms`)}`);
   line(`view:   ${bold('codemap view')}`);
-  line(`agent:  ${bold(`claude mcp add codemap -- npx -y codemap mcp ${root}`)}`);
+  line(`agent:  ${bold(`claude mcp add codemap -- npx -y @antony-bluedev/codemap mcp ${root}`)}`);
 }
 
 export async function runScanCommand({ root, open = true, port = 7878, host = '127.0.0.1' }) {
