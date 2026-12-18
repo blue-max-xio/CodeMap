@@ -1,6 +1,6 @@
 # codemap
 
-Generated 2026-12-17T13:47:38Z · schema codemap/1 · 20 files
+Generated 2026-12-18T11:26:37Z · schema codemap/1 · 20 files
 
 ## Contracts
 

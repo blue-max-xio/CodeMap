@@ -1,56 +1,92 @@
 # codemap
 
-**A cross-repo contract map that only claims what it can point at.**
+**A map that shows its sources — or doesn't draw it.**
 
-Architecture tools tell you what your services are supposed to talk about.
-Agents then repeat it with confidence. `codemap` starts from the other end: it
-reads the code, finds the places where one service names another — an HTTP call,
-a Kafka topic, an env var, a shared package — links them across repositories,
-and attaches the exact file and line that justifies each link.
+An agent renames a field on `order.placed`. The tests pass. Accounting's consumer,
+in another repository, breaks in production on Tuesday.
 
-Every edge in the map is one of four things:
+`codemap` tells you who that consumer is before you touch the publisher, and shows
+the file and line it learned it from. When it can't point at a line, it doesn't
+draw the edge.
 
-| class | means | example |
-| --- | --- | --- |
-| `static` | both ends are literal and matched exactly | `web` calls `POST /api/v1/orders`; the base URL comes from `CHECKOUT_URL=http://checkout:8000` |
-| `inferred` | joined through a heuristic, and the heuristic is named | a topic held in a const; a path matched by suffix because the base URL was unresolved |
-| `tested` | a consumer-side test names the route or topic; the original class is kept in `base_evidence` | |
-| `observed` | reserved for runtime traces | not written yet |
+![the codemap viewer](docs/viewer.png)
 
-An edge that cannot be classified is not written. That is the point: the map is
-allowed to say "I don't know", which is what makes the rest of it worth reading.
+```
+$ codemap mcp ../my-platform
+impact_of("topic:order.placed")
+{
+  "affected": [
+    { "name": "accounting", "via": { "type": "consumes",  "evidence": "static",   "confidence": "high"   } },
+    { "name": "checkout",   "via": { "type": "publishes", "evidence": "inferred", "confidence": "medium" } }
+  ],
+  "caveats": [
+    "service:checkout is reached through an inferred publishes edge (heuristic match)"
+  ]
+}
+```
+
+Trimmed for width. The `static` hop cites `accounting/app/consumer.py:4`; the
+`inferred` hop cites `checkout/src/orders/publish.ts:8` and says out loud that it
+guessed, because the topic name is held in a constant rather than written inline.
+
+## When it says no
+
+Every edge is one of `static`, `inferred`, `tested` or `observed`, and an edge
+that can't be classified is not written. That refusal is the product. Two things
+it does instead of guessing:
+
+```
+$ writers_of("orders")
+{ "supported": false,
+  "reason": "table contracts are not extracted in v1",
+  "suggestion": "use callers_of for the HTTP surface in front of this table" }
+```
+
+```
+$ edge_evidence("e:bc053ac9771f")
+{ "evidence": "inferred",
+  "snippet": "await producer.send({ topic: ORDER_TOPIC, ... })",
+  "attrs": { "topic_ref": "const" } }
+```
+
+The second one is a real edge, downgraded because the topic comes through a
+constant. A tool that admits this is worth more than one that doesn't, because
+you know which half of the map to trust.
 
 ## Quickstart
 
+Two minutes, from nothing to a map you can query.
+
 ```bash
-git clone https://github.com/antony-bluedev/codemap && cd codemap && npm install
-node bin/codemap.js init /path/to/system   # finds roots, writes .codemap/config.yaml
-node bin/codemap.js scan /path/to/system   # writes .codemap/map.json + map.md, opens the viewer
+git clone https://github.com/blue-max-xio/CodeMap && cd CodeMap && npm install
+
+node bin/codemap.js init ../my-platform     # finds the repos, writes .codemap/config.yaml
+node bin/codemap.js scan ../my-platform     # writes .codemap/map.json, opens the viewer
 ```
 
-Once published to npm, the same thing is `npx -y @antony-bluedev/codemap init`.
-The package is scoped because `codemap` is already taken on npm by an unrelated
-project; the binary is still called `codemap`.
+`scan` on the bundled five-service fixture prints:
 
 ```
 accounting + checkout + email + payments + web
-  services  5
-  routes    5
-  topics    2
-  env vars  5
-  packages  1
-  files     20
+  services  5   routes    5   topics  2   env vars  5   packages  1   files  20
 
 Edges by evidence
   static    13
   inferred   2
   tested     0
+
+Findings
+  warn DB_URL has conflicting defaults
+       postgres://localhost/payments vs postgres://payments-db/payments
+  info KAFKA_BROKERS is defined but never read
+  info GET /health has no callers
+  …
 ```
 
-## Ask it from an agent
+Then point an agent at it:
 
 ```bash
-claude mcp add codemap -- npx -y @antony-bluedev/codemap mcp /path/to/system
+claude mcp add codemap -- node "$PWD/bin/codemap.js" mcp "$PWD/../my-platform"
 ```
 
 Any MCP client works:
@@ -59,83 +95,41 @@ Any MCP client works:
 { "mcpServers": { "codemap": { "command": "npx", "args": ["-y", "@antony-bluedev/codemap", "mcp", "/path/to/system"] } } }
 ```
 
-Eight tools, each answering with ids, evidence and source lines:
+`npm i -g @antony-bluedev/codemap` gives you the bare `codemap` binary. The
+package is scoped because `codemap` on npm is an unrelated project.
 
-| tool | question |
-| --- | --- |
-| `map_overview` | services, contract counts, edges by evidence, current findings |
-| `who_publishes` | who emits this Kafka topic |
-| `who_consumes` | who reads it, and in which consumer group |
-| `callers_of` | who calls this HTTP route |
-| `writers_of` | who writes this table (`supported: false` in v1 — it says so) |
-| `impact_of` | everything affected by changing a node, with per-hop evidence and caveats |
-| `edge_evidence` | the source lines behind one edge, and whether a cited line has gone stale |
-| `flag_edge` | suppress an edge you checked and found wrong; writes a correction and rescans |
+## What you get, by moment
 
-`impact_of` reports each hop with its evidence class and adds a caveat sentence
-for every `inferred` hop, so an agent can quote the uncertainty instead of
-smoothing it over.
+**Before a change.** `impact_of` walks out from a node and reports every hop with
+its evidence class, adding a caveat sentence for each inferred hop. `who_consumes`
+and `callers_of` answer the single question in the opening paragraph.
 
-```
-{
-  "topic": "topic:order.placed",
-  "consumers": [
-    {
-      "service": "service:accounting",
-      "edge_id": "e:abae88d3e286",
-      "evidence": "static",
-      "confidence": "high",
-      "sources": [{ "repo": "accounting", "file": "app/consumer.py", "line": 4 }]
-    }
-  ]
-}
-```
+**In review.** `map.json` is deterministic and content-hashed. Change a contract
+and the diff shows exactly that edge appearing or disappearing, with its sources.
+No source change means a byte-identical file, so it commits cleanly and never
+noises up a PR.
 
-## The viewer
+**Onboarding.** `map_overview` gives an agent the shape of the system in one call;
+the viewer gives a human the same thing as a picture. Services violet, routes
+green, topics amber, env vars blue, packages pink. Solid lines are `static`,
+dashed amber lines are `inferred`, a green dot marks `tested`.
 
-![the codemap viewer](docs/viewer.png)
-
-`codemap view` serves a self-contained page: services in violet, routes green,
-topics amber, env vars blue, packages pink. Solid lines are `static`, dashed
-amber lines are `inferred`, tested edges carry a green dot. Filters hide a class
-or a node type; clicking a node or an edge opens its sources.
-
-Wrong edge? Flag it. The viewer, `codemap flag <edge-id>` and
-`codemap flag <edge-id> --undo` all write `.codemap/corrections.json`, which is
-applied to `map.json` by id and counted in `stats.suppressed`. Corrections
-survive rescans, and the id is a hash of the two ends, so it survives until
-those ends actually change.
-
-## Findings
-
-Derived after corrections, sorted by severity:
-
-`event_without_consumers` · `event_without_publishers` · `route_ambiguous` ·
-`env_conflicting_defaults` · `package_version_skew` · `route_without_callers` ·
-`env_read_undefined` · `env_defined_unused` · `package_without_importers`
-
-The interesting ones need more than one repository. `env_conflicting_defaults`
-only exists because `.env.example` and `docker-compose.yml` disagree about
-`DB_URL`, and `event_without_consumers` only exists because the publisher and
-the missing consumer live in different repos.
-
-## Updates
+**Keeping it honest.** `flag_edge` suppresses an edge you checked and found wrong.
+It writes `.codemap/corrections.json`, rescans, and returns the new edge count.
+Corrections are keyed by a hash of the edge's two ends, so they survive rescans
+and expire only when those endpoints really change. The agent can correct the
+map, not just read it.
 
 ```bash
-codemap update           # incremental; only changed files are re-read
-codemap update --watch   # follow edits
+codemap flag e:bc053ac9771f --reason "topic is built from a tenant id"
+codemap flag e:bc053ac9771f --undo
 ```
-
-Facts are cached per file by content hash and extractor version. Edges are
-always re-linked globally, because a per-file edge is not a thing. If nothing
-changed, nothing is written: the map file stays byte-identical, so it is safe to
-commit and diff.
 
 ## How the join works
 
 A cross-repo call is `static` only when the base URL resolves without guessing.
-`codemap` reads the *value* of the base-URL variable, because a base URL points
-at the callee:
+`codemap` reads the *value* of the base-URL variable, because a base URL points at
+the callee:
 
 ```ts
 // web/src/index.ts
@@ -148,26 +142,32 @@ await axios.post(`${checkout}/api/v1/orders`, body);
 CHECKOUT_URL=http://checkout:8000
 ```
 
-That resolves to one service, the path and method match exactly one route, and
-the edge is written as `static`/`high` with both source lines. When the path
-cannot be matched exactly, the map falls back to a path suffix and downgrades
-the edge to `inferred`/`low`, saying so in `attrs.reason`. When two routes match
-equally well it picks one, records the other in `attrs.alternatives`, and emits
-a `route_ambiguous` finding.
+One service, one exact path-and-method match, so the edge is `static`/`high` with
+both source lines. When the path can't be matched exactly, the map falls back to
+a path suffix and downgrades to `inferred`/`low`, naming the reason. When two
+routes match equally well it picks one, records the other in
+`attrs.alternatives`, and emits a `route_ambiguous` finding.
 
-The ladder, the per-language patterns and the config-file rules are in
-[docs/extractors.md](docs/extractors.md). The file format, node grammar,
-evidence table and findings are in [docs/format.md](docs/format.md).
+Per-language patterns and config-file rules: [docs/extractors.md](docs/extractors.md).
+Format, node grammar, evidence table, findings: [docs/format.md](docs/format.md).
 
-## Bench
+## Why not X
 
-`bench/systems/conformance` is a five-service system (TypeScript + Python,
-HTTP + Kafka + env + a workspace package) with hand-written ground truth: 15
-edges, 6 findings, 5 agent questions.
+These are good tools. They answer a different question.
 
-```bash
-node bench/runner/run.js conformance
-```
+| tool | what it does | where it stops |
+| --- | --- | --- |
+| Aider's repo map | ranks a repo's symbols by how often they're referenced, to fit context in the window | one repo, symbols rather than contracts, no links between services |
+| Repomix | packs a repo into a single AI-friendly file | one repo; it's context packing, not a graph |
+| architecture and code-graph MCPs | expose a graph to an agent | most index a single repository; the ones that model services generally take the architecture as input rather than deriving it from code |
+
+`codemap` maps the links *between* repos and records the file and line behind each
+one. If your agent never crosses a repo boundary, you don't need it.
+
+## Proof, and how much it's worth
+
+`bench/systems/conformance` is a five-service system — TypeScript and Python, HTTP,
+Kafka, env vars, a workspace package — with hand-written ground truth.
 
 ```
 conformance
@@ -175,21 +175,81 @@ conformance
   questions 5/5
 ```
 
-The runner fails on a missed edge, an invented edge, a wrong evidence class, or
-a wrong answer, and it runs inside the test suite, so the benchmark cannot rot
-quietly. One system is a start, not a claim about every codebase.
+The runner fails on a missed edge, an invented edge, a wrong evidence class or a
+wrong answer, and it runs inside the test suite, so the benchmark can't rot
+quietly.
 
-## Limits
+That's a fixture we wrote ourselves, which is the weakest form of evidence, and
+it's the first thing to be skeptical about. Real-code numbers on a named public
+multi-service system are the next thing to publish, not something to claim today.
 
-* Two languages today: TypeScript/JavaScript and Python. The parser layer is
-  language-agnostic; each new language needs a grammar plus an extractor pair.
-* No runtime traces. `observed` exists in the format but nothing writes it.
-* No tables, gRPC, GraphQL, SQS, Redis, or WebSockets.
-* Routes assembled at runtime come out `computed` and stay `inferred`.
-* A callee only reachable through a name that appears in no `.env`, compose file
-  or literal is invisible until you correct it.
+## Who this is for
 
-## Layout
+Platform and backend teams running five or more services across several
+repositories, where an AI agent is expected to change code on both sides of a
+contract. The value shows up the first time `impact_of` names a consumer in a repo
+the agent never opened.
+
+If you have a single repo, or the agent only ever touches one service, a directory
+walk is enough. That's not a smaller use of this tool; it's a different problem.
+
+## Roadmap
+
+Local and free stays the core; it's the honest unit of the product.
+
+- **Public benchmark.** Ground truth for one or two well-known multi-service
+  open-source systems, hand-verified, results published including the misses.
+- **More languages.** Go and Java first. The parser layer is language-agnostic;
+  each language needs a grammar and an extractor pair.
+- **Runtime evidence.** `observed` exists in the format and nothing writes it yet.
+  Consuming OTel traces would upgrade guessed edges to measured ones.
+- **A GitHub Action** that comments on a PR when it changes a contract, and links
+  the affected consumers.
+- **Hosted team version.** A map that rebuilds on every push, cross-org search,
+  and the history of a contract over time — "this topic had three consumers in
+  March, one in June."
+
+## Reference
+
+<details>
+<summary>MCP tools (8)</summary>
+
+| tool | question |
+| --- | --- |
+| `map_overview` | services, contract counts, edges by evidence, findings |
+| `who_publishes` | who emits this Kafka topic |
+| `who_consumes` | who reads it, and in which consumer group |
+| `callers_of` | who calls this HTTP route |
+| `writers_of` | who writes this table — `supported: false` in v1, and says so |
+| `impact_of` | everything affected by changing a node, per hop |
+| `edge_evidence` | source lines behind one edge, and whether a cited line went stale |
+| `flag_edge` | suppress an edge and rescan |
+
+</details>
+
+<details>
+<summary>What it extracts, and what it doesn't</summary>
+
+Nodes: `service`, `route`, `topic`, `env`, `package`. Edges: `calls`, `publishes`,
+`consumes`, `configures`, `reads-env`, `imports`.
+
+Supported: TypeScript/JavaScript and Python; Express-style routes; Kafka producers
+and consumers; env vars across `.env`, `.env.example`, `docker-compose.yml` and
+Dockerfiles; workspace packages.
+
+Not supported: runtime traces, gRPC, GraphQL, SQS, Redis, WebSockets, database
+tables, other languages. Routes assembled at runtime stay `inferred`. A callee
+reachable only through a name that appears in no config file or literal is
+invisible until you flag it.
+
+Findings: `event_without_consumers`, `event_without_publishers`, `route_ambiguous`,
+`env_conflicting_defaults`, `package_version_skew`, `route_without_callers`,
+`env_read_undefined`, `env_defined_unused`, `package_without_importers`.
+
+</details>
+
+<details>
+<summary>Development</summary>
 
 ```
 src/core/      config, hashing, walking, fact cache, link, evidence, findings, corrections, impact
@@ -198,15 +258,17 @@ src/cli/       init, scan, update, view, flag
 src/view/      HTML renderer and canvas app
 src/mcp/       MCP server and tools (also used by the bench runner)
 bench/         conformance system, ground truth, runner
-test/          extractor, linker, scan-pipeline and CLI/MCP tests
+test/          extractor, linker, pipeline, CLI and MCP tests
 ```
 
 No build step. Grammars are vendored as WASM and loaded from `grammars/`, so
-nothing is compiled or downloaded at install time.
+nothing compiles or downloads at install time.
 
 ```bash
-npm test          # 27 tests: extractors, linker, pipeline, CLI, MCP
+npm test          # 27 tests
 npm run bench     # conformance fixture against hand-written ground truth
+codemap view --static   # export a single self-contained HTML page
 ```
 
 MIT.
+</details>

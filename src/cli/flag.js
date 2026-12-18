@@ -31,6 +31,6 @@ export async function runFlagCommand({ root, edgeId, undo = false, reason = null
   const result = await runScan({ root });
   line(`${green('suppressed')} ${edgeId}`);
   line(`edges now: ${result.map.stats.edges} (${result.map.stats.suppressed} suppressed)`);
-  line('undo with: codemap flag --undo ' + edgeId);
+  line('undo with: codemap flag ' + edgeId + ' --undo');
   return { ok: true };
 }

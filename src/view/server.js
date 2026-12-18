@@ -14,7 +14,7 @@ export function renderStatic(root, { out = null } = {}) {
   if (!map) throw new Error(`no map at ${paths.map}. Run \`codemap scan\` first.`);
   const target = out || paths.viewer;
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, renderHtml(map, { interactive: false }));
+  fs.writeFileSync(target, renderHtml(map, { interactive: false, footer: 'made with <a href="https://github.com/blue-max-xio/CodeMap" style="color:inherit">codemap</a>' }));
   return target;
 }
 

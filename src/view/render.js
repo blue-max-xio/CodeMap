@@ -9,7 +9,7 @@ function escapeForScript(json) {
   return json.replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 }
 
-export function renderHtml(map, { interactive = true } = {}) {
+export function renderHtml(map, { interactive = true, footer = null } = {}) {
   const payload = escapeForScript(
     JSON.stringify({
       generated_at: map.generated_at,
@@ -52,6 +52,7 @@ export function renderHtml(map, { interactive = true } = {}) {
 </main>
 <script>window.__CODEMAP__ = ${payload};</script>
 <script>${asset('app.js')}</script>
+${footer ? `<footer style="position:fixed;right:12px;bottom:8px;font:11px/1 ui-monospace,monospace;opacity:.45">${footer}</footer>` : ''}
 </body>
 </html>
 `;
