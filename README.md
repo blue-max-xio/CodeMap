@@ -210,7 +210,9 @@ with `fetch(new URL('predict', url))`, which the extractor doesn't parse, and
 defines its routes with NestJS decorators, which it doesn't read either.
 
 That's a recall of 0 on the only thing that matters, published on purpose. The
-run also caught a bug worth having: spec files were creating contracts, and a
+configuration layer held up — 69 edges, every route exact, nothing invented on
+the call graph — and the three gaps behind that zero are named and ordered in
+the roadmap. The run also caught a bug worth having: spec files were creating contracts, and a
 `.spec.ts` was inventing a route node in the server. Test files now only confirm
 contracts. Numbers, line references and the gap list:
 [docs/real-world.md](docs/real-world.md).
