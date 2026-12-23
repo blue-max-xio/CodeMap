@@ -3,7 +3,8 @@ import { createContext, handleTool, TOOL_DEFINITIONS } from './tools.js';
 
 const PROTOCOL_VERSION = '2024-11-05';
 
-export async function runMcpServer({ root, version = '0.2.0' }) {
+export async function runMcpServer({ root, version = null }) {
+  const serverVersion = version || (await import('../../package.json', { with: { type: 'json' } })).default.version;
   let ctx = createContext(root);
   const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 
@@ -16,7 +17,7 @@ export async function runMcpServer({ root, version = '0.2.0' }) {
       respond(id, {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: 'codemap', version },
+        serverInfo: { name: 'codemap', version: serverVersion },
       });
       return;
     }
