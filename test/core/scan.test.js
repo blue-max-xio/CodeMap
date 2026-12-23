@@ -57,3 +57,19 @@ test('a flagged edge disappears from the map and is counted', async () => {
   assert.equal(after.stats.suppressed, 1);
   assert.ok(!after.edges.some((item) => item.id === edge.id));
 });
+
+test('a missing root is named in the error', async () => {
+  const root = tempCopy(conformance);
+  fs.writeFileSync(
+    path.join(root, '.codemap/config.yaml'),
+    'version: 1\nroots:\n  - path: checkout\n    name: checkout\n  - path: ghost-service\n    name: ghost\n',
+  );
+  await assert.rejects(
+    () => runScan({ root }),
+    (error) => {
+      assert.match(error.message, /ghost-service/);
+      assert.doesNotMatch(error.message, /: ,$/);
+      return true;
+    },
+  );
+});

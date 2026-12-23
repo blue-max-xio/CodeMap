@@ -2,6 +2,7 @@ import path from 'node:path';
 import { bold, dim, green, heading, line, table, yellow } from '../util/log.js';
 import { runScan } from '../core/scan.js';
 import { openViewer } from './view.js';
+import { mcpCommand } from '../util/invoke.js';
 
 const SEVERITY_MARK = { high: 'high', warn: 'warn', info: 'info' };
 
@@ -33,7 +34,7 @@ export function printSummary(map, { elapsed, paths, root }) {
   }
   line(`\n${dim(`wrote ${path.relative(root, paths.map)} in ${elapsed} ms`)}`);
   line(`view:   ${bold('codemap view')}`);
-  line(`agent:  ${bold(`claude mcp add codemap -- npx -y @antony-bluedev/codemap mcp ${root}`)}`);
+  line(`agent:  ${bold(`claude mcp add codemap -- ${mcpCommand(root)}`)}`);
 }
 
 export async function runScanCommand({ root, open = true, port = 7878, host = '127.0.0.1' }) {

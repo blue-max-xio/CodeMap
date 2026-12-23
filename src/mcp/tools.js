@@ -313,6 +313,11 @@ export const TOOL_DEFINITIONS = [
 ];
 
 export function handleTool(ctx, name, args = {}) {
+  const definition = TOOL_DEFINITIONS.find((tool) => tool.name === name);
+  const missing = (definition?.inputSchema.required || [])
+    .filter((key) => args?.[key] === undefined || args?.[key] === null || args?.[key] === '');
+  if (missing.length) return { error: `${name} requires ${missing.join(', ')}` };
+
   switch (name) {
     case 'map_overview':
       return mapOverview(ctx);

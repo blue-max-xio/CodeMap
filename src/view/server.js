@@ -6,7 +6,7 @@ import { renderHtml } from './render.js';
 import { addCorrection } from '../core/corrections.js';
 import { runScan } from '../core/scan.js';
 import { readMap } from '../core/format.js';
-import { dim, green, line } from '../util/log.js';
+import { dim, green, line, red } from '../util/log.js';
 
 export function renderStatic(root, { out = null } = {}) {
   const paths = codemapPaths(root);
@@ -66,6 +66,13 @@ export function startServer(root, { port = 7878, host = '127.0.0.1' } = {}) {
 
   server.listen(port, host, () => {
     line(`${green('viewer')} http://${host}:${port}  ${dim('(ctrl-c to stop)')}`);
+  });
+  server.on('error', (error) => {
+    const message = error.code === 'EADDRINUSE'
+      ? `port ${port} is already in use on ${host}; pass --port <n> for another`
+      : `viewer failed to start: ${error.message}`;
+    line(red(message));
+    process.exitCode = 1;
   });
   return server;
 }

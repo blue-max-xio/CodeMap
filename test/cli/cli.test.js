@@ -124,3 +124,58 @@ test('the MCP server answers contract questions with sources', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('--undo of an unknown id fails instead of reporting a restore', () => {
+  const dir = tempCopy(conformance);
+  try {
+    cli(['scan', '--no-open'], dir);
+    let failure = null;
+    try {
+      cli(['flag', 'e:nope', '--undo', dir], dir);
+    } catch (error) {
+      failure = error;
+    }
+    assert.equal(failure?.status, 1);
+    assert.match(failure.stdout, /no correction for e:nope/);
+    assert.ok(!fs.existsSync(path.join(dir, '.codemap/corrections.json')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('flagging an already suppressed edge says so and stays idempotent', () => {
+  const dir = tempCopy(conformance);
+  try {
+    cli(['scan', '--no-open'], dir);
+    const map = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/map.json'), 'utf8'));
+    const edge = map.edges.find((item) => item.type === 'calls');
+    cli(['flag', edge.id, dir], dir);
+    const out = cli(['flag', edge.id, dir], dir);
+    assert.match(out, /already suppressed/);
+    const corrections = JSON.parse(fs.readFileSync(path.join(dir, '.codemap/corrections.json'), 'utf8'));
+    assert.equal(corrections.corrections.length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a tool called without a required argument is an error, not an empty answer', () => {
+  const dir = tempCopy(conformance);
+  try {
+    cli(['scan', '--no-open'], dir);
+    const [response] = mcp(dir, [
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'who_publishes', arguments: {} } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'who_consumes', arguments: { topic: '' } } },
+    ]);
+    assert.equal(response.result.isError, true);
+    assert.match(response.result.content[0].text, /who_publishes requires topic/);
+
+    const [second] = mcp(dir, [
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'who_consumes', arguments: { topic: '' } } },
+    ]);
+    assert.equal(second.result.isError, true);
+    assert.match(second.result.content[0].text, /who_consumes requires topic/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

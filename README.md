@@ -59,8 +59,8 @@ Two minutes, from nothing to a map you can query.
 ```bash
 git clone https://github.com/blue-max-xio/CodeMap && cd CodeMap && npm install
 
-node bin/codemap.js scan bench/systems/conformance   # the bundled five-service fixture
-node bin/codemap.js view bench/systems/conformance   # open it at 127.0.0.1:7878
+node bin/codemap.js scan --no-open bench/systems/conformance   # the bundled five-service fixture
+node bin/codemap.js view bench/systems/conformance             # serve it at 127.0.0.1:7878
 ```
 
 `scan` prints:
@@ -87,8 +87,9 @@ Findings
 For your own system, point it at the directory that holds your service repos:
 
 ```bash
-node bin/codemap.js init ../my-platform   # find the roots, write .codemap/config.yaml
-node bin/codemap.js scan ../my-platform
+node bin/codemap.js init ../my-platform            # find the roots, write .codemap/config.yaml
+node bin/codemap.js scan --no-open ../my-platform  # print the map
+node bin/codemap.js view ../my-platform            # then look at it
 ```
 
 Then give an agent the same directory:
@@ -308,7 +309,7 @@ No build step. Grammars are vendored as WASM and loaded from `grammars/`, so
 nothing compiles or downloads at install time.
 
 ```bash
-npm test          # 28 tests
+npm test          # extractor, linker, CLI and MCP tests
 npm run bench     # conformance fixture against hand-written ground truth
 codemap view --static   # export a single self-contained HTML page
 ```

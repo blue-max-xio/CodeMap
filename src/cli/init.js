@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bold, dim, green, heading, line, table, yellow } from '../util/log.js';
 import { codemapPaths, writeConfig } from '../core/config.js';
+import { mcpCommand, mcpConfig } from '../util/invoke.js';
 
 const MANIFESTS = ['package.json', 'pyproject.toml', 'requirements.txt', 'setup.py'];
 
@@ -56,13 +57,9 @@ export function runInit({ cwd, rootOverride = null, assumeYes = false }) {
 
 function printMcp(cwd) {
   heading('Wire this map into your agent');
-  line(`  claude mcp add codemap -- npx -y @antony-bluedev/codemap mcp ${cwd}`);
+  line(`  claude mcp add codemap -- ${mcpCommand(cwd)}`);
   line(dim('  any MCP client:'));
-  line(
-    dim(
-      `  {"mcpServers":{"codemap":{"command":"npx","args":["-y","@antony-bluedev/codemap","mcp","${cwd}"]}}}`,
-    ),
-  );
+  line(dim(`  ${mcpConfig(cwd)}`));
 }
 
 export { printMcp };

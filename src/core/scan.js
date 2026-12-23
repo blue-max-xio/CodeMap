@@ -22,7 +22,7 @@ function languagesOf(files) {
 }
 
 export async function buildMap({ root, config, hash, paths }) {
-  const roots = config.roots.map((entry) => ({ name: entry.name, root: rootPath(root, entry) }));
+  const roots = config.roots.map((entry) => ({ name: entry.name, path: entry.path, root: rootPath(root, entry) }));
   const missing = roots.filter((entry) => !fs.existsSync(entry.root));
   if (missing.length) {
     throw new Error(`root path(s) do not exist: ${missing.map((entry) => entry.path).join(', ')}`);
