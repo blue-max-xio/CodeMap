@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -175,6 +175,33 @@ test('a tool called without a required argument is an error, not an empty answer
     ]);
     assert.equal(second.result.isError, true);
     assert.match(second.result.content[0].text, /who_consumes requires topic/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a closed stdout (codemap diff | head) is not a crash', () => {
+  const dir = tempCopy(conformance);
+  try {
+    const edges = Array.from({ length: 4000 }, (_, index) => ({
+      id: `e:${index.toString(16).padStart(12, '0')}`,
+      from: 'service:web',
+      to: `route:checkout:GET /x${index}`,
+      type: 'calls',
+      evidence: 'static',
+      confidence: 'high',
+      attrs: {},
+      sources: [{ repo: 'checkout', file: 'src/routes/orders.ts', line: 9, role: 'to' }],
+      last_verified: '2026-12-20',
+    }));
+    fs.writeFileSync(path.join(dir, 'base.json'), JSON.stringify({ version: 1, nodes: [], edges }));
+    fs.writeFileSync(path.join(dir, 'head.json'), JSON.stringify({ version: 1, nodes: [], edges: [] }));
+    const result = spawnSync('sh', ['-c', `"${process.execPath}" "${bin}" diff base.json head.json | head -c 100`], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    assert.equal(result.stderr.includes('EPIPE'), false, result.stderr);
+    assert.equal(result.status, 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
