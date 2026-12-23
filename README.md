@@ -59,11 +59,11 @@ Two minutes, from nothing to a map you can query.
 ```bash
 git clone https://github.com/blue-max-xio/CodeMap && cd CodeMap && npm install
 
-node bin/codemap.js init ../my-platform     # finds the repos, writes .codemap/config.yaml
-node bin/codemap.js scan ../my-platform     # writes .codemap/map.json, opens the viewer
+node bin/codemap.js scan bench/systems/conformance   # the bundled five-service fixture
+node bin/codemap.js view bench/systems/conformance   # open it at 127.0.0.1:7878
 ```
 
-`scan` on the bundled five-service fixture prints:
+`scan` prints:
 
 ```
 accounting + checkout + email + payments + web
@@ -78,24 +78,34 @@ Findings
   warn DB_URL has conflicting defaults
        postgres://localhost/payments vs postgres://payments-db/payments
   info KAFKA_BROKERS is defined but never read
+  info RETRY_LIMIT is defined but never read
   info GET /health has no callers
+  info POST /orders has no callers
   …
 ```
 
-Then point an agent at it:
+For your own system, point it at the directory that holds your service repos:
+
+```bash
+node bin/codemap.js init ../my-platform   # find the roots, write .codemap/config.yaml
+node bin/codemap.js scan ../my-platform
+```
+
+Then give an agent the same directory:
 
 ```bash
 claude mcp add codemap -- node "$PWD/bin/codemap.js" mcp "$PWD/../my-platform"
 ```
 
-Any MCP client works:
+Any MCP client works — same command and absolute paths:
 
 ```json
-{ "mcpServers": { "codemap": { "command": "npx", "args": ["-y", "@antony-bluedev/codemap", "mcp", "/path/to/system"] } } }
+{ "mcpServers": { "codemap": { "command": "node", "args": ["/abs/path/CodeMap/bin/codemap.js", "mcp", "/abs/path/my-platform"] } } }
 ```
 
-`npm i -g @antony-bluedev/codemap` gives you the bare `codemap` binary. The
-package is scoped because `codemap` on npm is an unrelated project.
+The npm package (`@antony-bluedev/codemap`, binary `codemap`) is not published yet,
+which is why every command above runs from the checkout. Once it is,
+`npx @antony-bluedev/codemap` replaces `node bin/codemap.js`.
 
 ## What you get, by moment
 
