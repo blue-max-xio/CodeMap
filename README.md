@@ -106,7 +106,27 @@ and `callers_of` answer the single question in the opening paragraph.
 **In review.** `map.json` is deterministic and content-hashed. Change a contract
 and the diff shows exactly that edge appearing or disappearing, with its sources.
 No source change means a byte-identical file, so it commits cleanly and never
-noises up a PR.
+noises up a PR. `codemap diff base.json head.json --exit-code` turns that into a
+CI gate:
+
+```
+removed
+  − checkout publishes order.placed  inferred  e:bc053ac9771f
+added
+  + checkout publishes order.placed.v2  inferred  e:7b375f04e801
+findings
+  + event_without_consumers  order.placed.v2 has no consumers
+```
+
+The same call runs in CI as a composite action, which comments on the pull
+request and updates its own comment on each push:
+
+```yaml
+- uses: blue-max-xio/CodeMap@main
+  with:
+    path: .
+    fail-on-change: false   # true to block the merge
+```
 
 **Onboarding.** `map_overview` gives an agent the shape of the system in one call;
 the viewer gives a human the same thing as a picture. Services violet, routes
@@ -149,6 +169,7 @@ routes match equally well it picks one, records the other in
 
 Per-language patterns and config-file rules: [docs/extractors.md](docs/extractors.md).
 Format, node grammar, evidence table, findings: [docs/format.md](docs/format.md).
+Real-code results and known gaps: [docs/real-world.md](docs/real-world.md).
 
 ## Why not X
 
@@ -178,9 +199,21 @@ The runner fails on a missed edge, an invented edge, a wrong evidence class or a
 wrong answer, and it runs inside the test suite, so the benchmark can't rot
 quietly.
 
-That's a fixture we wrote ourselves, which is the weakest form of evidence, and
-it's the first thing to be skeptical about. Real-code numbers on a named public
-multi-service system are the next thing to publish, not something to claim today.
+That's a fixture we wrote ourselves, which is the weakest form of evidence. So
+the tool was also run, untuned, against a real one: **immich** — 1,258 files
+across a NestJS server, a FastAPI service and a SvelteKit frontend, pinned at
+`c1404a4`, scanned in five seconds.
+
+It found all three FastAPI routes on the exact lines, and 69 edges. It found
+**neither** of the two real cross-service contracts: the server builds its calls
+with `fetch(new URL('predict', url))`, which the extractor doesn't parse, and
+defines its routes with NestJS decorators, which it doesn't read either.
+
+That's a recall of 0 on the only thing that matters, published on purpose. The
+run also caught a bug worth having: spec files were creating contracts, and a
+`.spec.ts` was inventing a route node in the server. Test files now only confirm
+contracts. Numbers, line references and the gap list:
+[docs/real-world.md](docs/real-world.md).
 
 ## Who this is for
 
@@ -196,14 +229,13 @@ walk is enough. That's not a smaller use of this tool; it's a different problem.
 
 Local and free stays the core; it's the honest unit of the product.
 
-- **Public benchmark.** Ground truth for one or two well-known multi-service
-  open-source systems, hand-verified, results published including the misses.
-- **More languages.** Go and Java first. The parser layer is language-agnostic;
-  each language needs a grammar and an extractor pair.
+- **Close the gaps the immich run found**, in this order: `new URL(path, base)`,
+  NestJS decorator routes, values carried from an env var through a config object,
+  and env noise from devcontainers.
+- **More real systems** to scan, and more languages. Go and Java first; the parser
+  layer is language-agnostic, each language needs a grammar and an extractor pair.
 - **Runtime evidence.** `observed` exists in the format and nothing writes it yet.
   Consuming OTel traces would upgrade guessed edges to measured ones.
-- **A GitHub Action** that comments on a PR when it changes a contract, and links
-  the affected consumers.
 - **Hosted team version.** A map that rebuilds on every push, cross-org search,
   and the history of a contract over time — "this topic had three consumers in
   March, one in June."
@@ -264,7 +296,7 @@ No build step. Grammars are vendored as WASM and loaded from `grammars/`, so
 nothing compiles or downloads at install time.
 
 ```bash
-npm test          # 27 tests
+npm test          # 28 tests
 npm run bench     # conformance fixture against hand-written ground truth
 codemap view --static   # export a single self-contained HTML page
 ```

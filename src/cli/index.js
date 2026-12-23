@@ -5,6 +5,7 @@ import { runScanCommand } from './scan.js';
 import { runUpdateCommand } from './update.js';
 import { runViewCommand } from './view.js';
 import { runFlagCommand } from './flag.js';
+import { runDiffCommand } from './diff.js';
 import { runMcpServer } from '../mcp/server.js';
 
 const HELP = `
@@ -19,6 +20,7 @@ COMMANDS
   update               incremental re-scan (cache-aware); --watch to follow edits
   view                 serve the map at http://127.0.0.1:7878 (--static to export)
   flag <edge-id> [dir] suppress an edge you know is wrong; --undo to restore
+  diff <base> <head>   contract changes between two map.json files
   mcp                  run the MCP server on stdio
 
 OPTIONS
@@ -31,6 +33,8 @@ OPTIONS
   --yes                accept defaults (non-interactive init)
   --watch              keep updating on file changes
   --reason <text>      why an edge is being suppressed
+  --json               machine-readable output (diff)
+  --exit-code          exit 1 when a diff shows contract changes
   -h, --help           this message
   -v, --version        print the version
 `;
@@ -63,6 +67,10 @@ function parseArgs(argv) {
   }
   options.command = positional[0] || null;
   if (['init', 'scan', 'update', 'view', 'mcp'].includes(options.command)) options.dir = positional[1] || null;
+  if (options.command === 'diff') {
+    options.base = positional[1] || null;
+    options.head = positional[2] || null;
+  }
   if (options.command === 'flag') {
     options.edgeId = positional[1] || null;
     options.dir = positional[2] || null;
@@ -108,6 +116,18 @@ export async function run(argv) {
           out: options.flags.out ? path.resolve(root, options.flags.out) : null,
         });
         return 0;
+      }
+      case 'diff': {
+        if (!options.base || !options.head) {
+          line('usage: codemap diff <base.json> <head.json> [--json] [--exit-code]');
+          return 1;
+        }
+        return runDiffCommand({
+          base: path.resolve(process.cwd(), options.base),
+          head: path.resolve(process.cwd(), options.head),
+          json: Boolean(options.flags.json),
+          exitCode: Boolean(options.flags['exit-code']),
+        });
       }
       case 'flag': {
         if (!options.edgeId) {

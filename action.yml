@@ -1,0 +1,37 @@
+name: codemap
+description: Map the contracts between your services and comment on a pull request when one changes
+branding:
+  icon: git-branch
+  color: purple
+inputs:
+  path:
+    description: Directory holding .codemap/config.yaml
+    required: false
+    default: "."
+  base-ref:
+    description: Git ref to diff against (defaults to the pull request base)
+    required: false
+    default: ""
+  comment:
+    description: Post or update a pull request comment
+    required: false
+    default: "true"
+  fail-on-change:
+    description: Fail the job when a contract edge is added or removed
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: install codemap
+      shell: bash
+      run: npm ci --omit=dev --prefix "${{ github.action_path }}"
+    - name: scan and diff
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_BASE_REF: ${{ inputs.base-ref || github.event.pull_request.base.sha }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_FAIL_ON_CHANGE: ${{ inputs.fail-on-change }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: node "${{ github.action_path }}/scripts/action/run.mjs"

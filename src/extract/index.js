@@ -96,6 +96,10 @@ export async function extractFile({ repo, file, source, root, fileSet }) {
   const facts = [];
   facts.push(...importFacts(tree, language, file));
 
+  if (isTestFile(file)) {
+    return withMeta([...facts, ...extractTestReferences(context)], { repo, file });
+  }
+
   if (language === 'python') {
     facts.push(...pyHttpServer(context));
     facts.push(...pyHttpClient(context));
@@ -107,7 +111,6 @@ export async function extractFile({ repo, file, source, root, fileSet }) {
     facts.push(...jsEnv(context));
     facts.push(...jsKafka(context));
   }
-  if (isTestFile(file)) facts.push(...extractTestReferences(context));
   return withMeta(facts, { repo, file });
 }
 

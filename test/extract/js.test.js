@@ -5,7 +5,7 @@ import { extractHttpServer } from '../../src/extract/js/http-server.js';
 import { extractHttpClient } from '../../src/extract/js/http-client.js';
 import { extractKafka } from '../../src/extract/js/kafka.js';
 import { extractEnv } from '../../src/extract/js/env.js';
-import { composeMounts } from '../../src/extract/index.js';
+import { composeMounts, extractFile } from '../../src/extract/index.js';
 
 async function factsFor(source, file = 'src/index.ts', fileSet = new Set([file])) {
   const tree = await parseSource('typescript', source);
@@ -98,4 +98,23 @@ test('env reads cover member access and destructuring', async () => {
   const reads = facts.filter((fact) => fact.kind === 'env.read');
   assert.deepEqual(reads.map((fact) => fact.data.name).sort(), ['DB_URL', 'PORT']);
   assert.equal(reads.find((fact) => fact.data.name === 'PORT').data.default, '3000');
+});
+
+test('a spec file confirms contracts but never creates them', async () => {
+  const source = `
+    import request from 'supertest';
+    const app = express();
+    app.post('/upload', handler);
+    it('uploads', () => request(app).post('/api/v1/orders'));
+  `;
+  const facts = await extractFile({
+    repo: 'svc',
+    file: 'src/file-upload.interceptor.spec.ts',
+    source,
+    root: '/tmp/svc',
+    fileSet: new Set(['src/file-upload.interceptor.spec.ts']),
+  });
+  assert.equal(facts.filter((fact) => fact.kind === 'http.route').length, 0);
+  assert.equal(facts.filter((fact) => fact.kind === 'http.call').length, 0);
+  assert.ok(facts.some((fact) => fact.kind === 'test.reference'));
 });

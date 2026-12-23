@@ -50,3 +50,14 @@ The npm package is `@antony-bluedev/codemap` because the unscoped name `codemap`
 belongs to an unrelated project. The binary stays `codemap`. If you change the
 package name, update the MCP snippets printed by `init` and `scan`, or every
 user will be told to run someone else's package.
+
+## Real-code checks
+
+`scripts/real-world.sh` scans a pinned checkout of immich (NestJS + FastAPI +
+SvelteKit) and reproduces `docs/real-world.md`. It is the fastest way to see how
+the extractors behave on code nobody tuned them for: the fixture passes, immich
+shows the gaps. Update the numbers in that doc whenever an extractor changes.
+
+`scripts/action/run.mjs` + `action.yml` are the PR-commenting action. Test it
+without GitHub: run it in a scratch git repo with `INPUT_BASE_REF=HEAD
+INPUT_COMMENT=false`.
