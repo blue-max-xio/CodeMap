@@ -1,6 +1,10 @@
 node_modules/
 .codemap/.cache/
 .codemap/viewer.html
+
+# the conformance fixture is scanned into a temp copy; its map is never committed
+bench/systems/conformance/.codemap/map.json
+bench/systems/conformance/.codemap/map.md
 .tmp-cli-*/
 *.log
 .agents_tmp/

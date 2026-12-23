@@ -3,9 +3,11 @@
 // what the map claims, recall is what it misses; evidence agreement is reported
 // separately so a correct edge with the wrong class is visible, not hidden.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, handleTool } from '../../src/mcp/tools.js';
+import { runScan } from '../../src/core/scan.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const benchRoot = path.resolve(here, '..');
@@ -106,20 +108,32 @@ function report(result) {
   return lines.join('\n');
 }
 
+// The fixture is scanned into a temp copy, so a bench run never writes into the
+// repository and the fixture keeps no generated map that could drift.
 const args = process.argv.slice(2);
 const systems = args.length ? args : ['conformance'];
 let failed = false;
 for (const system of systems) {
-  const root = path.join(benchRoot, 'systems', system);
-  if (!fs.existsSync(path.join(root, '.codemap/map.json'))) {
-    console.error(`${system}: no map yet. Run: node bin/codemap.js scan ${path.relative(process.cwd(), root)} --no-open`);
+  const source = path.join(benchRoot, 'systems', system);
+  if (!fs.existsSync(path.join(source, '.codemap/config.yaml'))) {
+    console.error(`${system}: no fixture at ${path.relative(process.cwd(), source)}`);
     failed = true;
     continue;
   }
-  const result = score({ system, root });
-  console.log(report(result));
-  if (result.edges.recall < 1 || result.edges.precision < 1 || result.edges.evidence_mismatch.length || result.questions.some((q) => !q.ok)) {
-    failed = true;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), `codemap-bench-${system}-`));
+  try {
+    fs.cpSync(source, root, { recursive: true });
+    fs.rmSync(path.join(root, '.codemap/map.json'), { force: true });
+    fs.rmSync(path.join(root, '.codemap/map.md'), { force: true });
+    fs.rmSync(path.join(root, '.codemap/.cache'), { recursive: true, force: true });
+    await runScan({ root });
+    const result = score({ system, root });
+    console.log(report(result));
+    if (result.edges.recall < 1 || result.edges.precision < 1 || result.edges.evidence_mismatch.length || result.questions.some((q) => !q.ok)) {
+      failed = true;
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 }
 process.exitCode = failed ? 1 : 0;

@@ -59,36 +59,45 @@ Two minutes, from nothing to a map you can query.
 ```bash
 git clone https://github.com/blue-max-xio/CodeMap && cd CodeMap && npm install
 
-node bin/codemap.js scan --no-open bench/systems/conformance   # the bundled five-service fixture
-node bin/codemap.js view bench/systems/conformance             # serve it at 127.0.0.1:7878
+node bin/codemap.js scan bench/systems/conformance   # the bundled five-service fixture
+node bin/codemap.js view bench/systems/conformance   # serve it at 127.0.0.1:7878
 ```
 
 `scan` prints:
 
 ```
 accounting + checkout + email + payments + web
-  services  5   routes    5   topics  2   env vars  5   packages  1   files  20
+  services  5
+  routes    5
+  topics    2
+  env vars  5
+  packages  1
+  files     20
 
 Edges by evidence
   static    13
-  inferred   2
-  tested     0
+  inferred  2
+  tested    0
 
 Findings
   warn DB_URL has conflicting defaults
-       postgres://localhost/payments vs postgres://payments-db/payments
+      postgres://localhost/payments vs postgres://payments-db/payments
   info KAFKA_BROKERS is defined but never read
+      set in config but no code reads it
   info RETRY_LIMIT is defined but never read
+      set in config but no code reads it
   info GET /health has no callers
+      no service in the scanned repos calls this route
   info POST /orders has no callers
-  …
+      no service in the scanned repos calls this route
+  … 1 more in .codemap/map.md
 ```
 
 For your own system, point it at the directory that holds your service repos:
 
 ```bash
 node bin/codemap.js init ../my-platform            # find the roots, write .codemap/config.yaml
-node bin/codemap.js scan --no-open ../my-platform  # print the map
+node bin/codemap.js scan ../my-platform            # print the map
 node bin/codemap.js view ../my-platform            # then look at it
 ```
 
@@ -121,12 +130,23 @@ noises up a PR. `codemap diff base.json head.json --exit-code` turns that into a
 CI gate:
 
 ```
+base  base.json (15 edges)
+head  head.json (15 edges)
+
 removed
   − checkout publishes order.placed  inferred  e:bc053ac9771f
+
 added
   + checkout publishes order.placed.v2  inferred  e:7b375f04e801
+
+nodes
+  + topic:order.placed.v2
+
 findings
   + event_without_consumers  order.placed.v2 has no consumers
+  + event_without_publishers  order.placed has no publishers
+
+2 edge(s) added or removed, 0 evidence change(s)
 ```
 
 The same call runs in CI as a composite action, which comments on the pull

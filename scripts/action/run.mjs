@@ -9,6 +9,7 @@ const root = path.resolve(env.INPUT_PATH || '.');
 const baseRef = env.INPUT_BASE_REF || env.BASE_SHA || '';
 const shouldComment = (env.INPUT_COMMENT || 'true') === 'true';
 const failOnChange = (env.INPUT_FAIL_ON_CHANGE || 'false') === 'true';
+const debug = process.argv.includes('--debug') || (env.INPUT_DEBUG || 'false') === 'true';
 const mapPath = path.join(root, '.codemap', 'map.json');
 const bin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../bin/codemap.js');
 
@@ -78,15 +79,33 @@ function comment(body) {
   sh('gh', ['api', '-X', 'POST', `repos/${repo}/issues/${issue}/comments`, '-f', `body=${text}`]);
 }
 
-const base = readBaseMap();
-const head = scan();
-const diff = diffMaps(base?.map ?? null, head);
-const body = render(diff, base?.map ?? null);
+function main() {
+  const base = readBaseMap();
+  const head = scan();
+  const diff = diffMaps(base?.map ?? null, head);
+  const body = render(diff, base?.map ?? null);
 
-console.log(body);
-if (shouldComment) comment(body);
-if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `## codemap\n\n${body}\n`);
-if (failOnChange && diff.contractChanged) {
-  console.error('codemap: contract changed and fail-on-change is set');
+  console.log(body);
+  if (shouldComment) comment(body);
+  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `## codemap\n\n${body}\n`);
+  if (failOnChange && diff.contractChanged) {
+    console.error('codemap: contract changed and fail-on-change is set');
+    process.exit(1);
+  }
+}
+
+// A failing scan already printed its own one-line reason; the stack is for
+// whoever is debugging the action itself.
+function firstLine(error) {
+  const printed = (error.stdout || '').trim() || (error.stderr || '').trim();
+  if (printed) return printed.split('\n')[0];
+  return String(error.message || error).split('\n')[0];
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(`codemap: ${firstLine(error)}`);
+  if (debug) console.error(error.stack);
   process.exit(1);
 }

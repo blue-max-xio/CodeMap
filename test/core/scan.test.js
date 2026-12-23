@@ -37,6 +37,49 @@ test('an idle rescan writes identical bytes', async () => {
   assert.equal(result.counts.extracted, 0);
 });
 
+test('a rescan on a later day is byte-identical: an unchanged edge keeps its date', async () => {
+  const root = tempCopy(conformance);
+  try {
+    await runScan({ root });
+    const mapPath = path.join(root, '.codemap/map.json');
+    // Age the map as if it were last scanned a week ago.
+    const aged = fs
+      .readFileSync(mapPath, 'utf8')
+      .replace(/"generated_at": "[^"]*"/, '"generated_at": "2026-01-05T00:00:00Z"')
+      .replace(/"last_verified":"[^"]*"/g, '"last_verified":"2026-01-05"');
+    fs.writeFileSync(mapPath, aged);
+
+    const result = await runScan({ root });
+
+    assert.equal(result.written, false);
+    assert.equal(fs.readFileSync(mapPath, 'utf8'), aged);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('an edge whose content changed gets a fresh date', async () => {
+  const root = tempCopy(conformance);
+  try {
+    await runScan({ root });
+    const mapPath = path.join(root, '.codemap/map.json');
+    fs.writeFileSync(mapPath, fs.readFileSync(mapPath, 'utf8').replace(/"last_verified":"[^"]*"/g, '"last_verified":"2026-01-05"'));
+    const source = path.join(root, 'checkout/src/orders/publish.ts');
+    fs.writeFileSync(source, fs.readFileSync(source, 'utf8').replace('order.placed', 'order.placed.v2'));
+
+    await runScan({ root });
+
+    const map = readMap(root);
+    const changed = map.edges.find((edge) => edge.to === 'topic:order.placed.v2');
+    const untouched = map.edges.find((edge) => edge.to === 'package:@acme/shared');
+    assert.ok(changed, 'the renamed topic edge is missing');
+    assert.notEqual(changed.last_verified, '2026-01-05');
+    assert.equal(untouched.last_verified, '2026-01-05');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the cache only re-extracts files that changed', async () => {
   const root = tempCopy(conformance);
   await runScan({ root });

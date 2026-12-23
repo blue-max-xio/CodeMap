@@ -99,6 +99,12 @@ Edge shape:
 stable as long as both ends keep their identity, which is what makes
 `corrections.json` durable across rescans.
 
+`last_verified` is the last date this edge's content was confirmed: the day it
+was first seen in its current shape. If a rescan produces the same edge — same
+ends, same evidence, same sources — the old date is carried over, so an
+unchanged edge keeps the date it was last confirmed on rather than the date of
+the last scan.
+
 Per-occurrence data — a default value, a client library, a mount prefix, the
 env var used as a join — lives on the edge in `attrs`, never on the node.
 
@@ -173,7 +179,8 @@ identity. `codemap flag --undo <edge-id>` removes it.
 ## Determinism
 
 * `generated_at` only changes when something else changed. An idle scan writes
-  nothing and leaves the file byte-identical.
+  nothing and leaves the file byte-identical — on any later day, not just the
+  same one, because `last_verified` is carried forward for unchanged edges.
 * Facts are cached per file in `.codemap/.cache/facts.json`, keyed by content
   hash and extractor version. Edges are always re-linked globally, because a
   per-file edge is not a thing.

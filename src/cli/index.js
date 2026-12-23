@@ -28,7 +28,8 @@ OPTIONS
   --host <addr>        viewer bind address (default 127.0.0.1; 0.0.0.0 for remote)
   --static             write a standalone HTML file instead of serving
   --out <file>         output path for --static
-  --no-open            do not start the viewer after scan
+  --open               serve the map after scan (scan is one-shot by default)
+  --no-open            accepted and does nothing; kept for existing scripts
   --root <path>        pin a single scan root when running init
   --yes                accept defaults (non-interactive init)
   --watch              keep updating on file changes
@@ -100,7 +101,7 @@ export async function run(argv) {
         return 0;
       }
       case 'scan': {
-        await runScanCommand({ root, open: !options.flags['no-open'], port, host: options.flags.host || '127.0.0.1' });
+        await runScanCommand({ root, open: Boolean(options.flags.open), port, host: options.flags.host || '127.0.0.1' });
         return 0;
       }
       case 'update': {
@@ -125,6 +126,8 @@ export async function run(argv) {
         return runDiffCommand({
           base: path.resolve(process.cwd(), options.base),
           head: path.resolve(process.cwd(), options.head),
+          baseLabel: options.base,
+          headLabel: options.head,
           json: Boolean(options.flags.json),
           exitCode: Boolean(options.flags['exit-code']),
         });

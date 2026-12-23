@@ -37,7 +37,7 @@ export function printSummary(map, { elapsed, paths, root }) {
   line(`agent:  ${bold(`claude mcp add codemap -- ${mcpCommand(root)}`)}`);
 }
 
-export async function runScanCommand({ root, open = true, port = 7878, host = '127.0.0.1' }) {
+export async function runScanCommand({ root, open = false, port = 7878, host = '127.0.0.1' }) {
   const started = Date.now();
   const result = await runScan({ root });
   const elapsed = Date.now() - started;

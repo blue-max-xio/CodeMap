@@ -194,14 +194,31 @@ test('a closed stdout (codemap diff | head) is not a crash', () => {
       sources: [{ repo: 'checkout', file: 'src/routes/orders.ts', line: 9, role: 'to' }],
       last_verified: '2026-12-20',
     }));
-    fs.writeFileSync(path.join(dir, 'base.json'), JSON.stringify({ version: 1, nodes: [], edges }));
-    fs.writeFileSync(path.join(dir, 'head.json'), JSON.stringify({ version: 1, nodes: [], edges: [] }));
+    fs.writeFileSync(path.join(dir, 'base.json'), JSON.stringify({ version: 1, schema: 'codemap/1', nodes: [], edges }));
+    fs.writeFileSync(path.join(dir, 'head.json'), JSON.stringify({ version: 1, schema: 'codemap/1', nodes: [], edges: [] }));
     const result = spawnSync('sh', ['-c', `"${process.execPath}" "${bin}" diff base.json head.json | head -c 100`], {
       cwd: dir,
       encoding: 'utf8',
     });
     assert.equal(result.stderr.includes('EPIPE'), false, result.stderr);
     assert.equal(result.status, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('diff names the file it could not read', () => {
+  const dir = tempCopy(conformance);
+  try {
+    fs.writeFileSync(path.join(dir, 'broken.json'), '{ "version": 1, oops');
+    let failure = null;
+    try {
+      cli(['diff', 'broken.json', 'broken.json'], dir);
+    } catch (error) {
+      failure = error;
+    }
+    assert.equal(failure?.status, 1);
+    assert.match(failure.stdout, /broken\.json/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

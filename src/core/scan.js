@@ -99,28 +99,51 @@ export async function buildMap({ root, config, hash, paths }) {
   };
 }
 
-// Writing keeps generated_at stable when nothing else changed, so an idle scan
-// produces no diff at all.
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+// last_verified means "the last date this edge's content was confirmed". An
+// edge that came out identical to the one on disk keeps its old date, so a
+// rescan on a later day still writes nothing.
+function carryVerified(map, previous) {
+  if (!Array.isArray(previous.edges)) return map;
+  const before = new Map(previous.edges.map((edge) => [edge.id, edge]));
+  const edges = map.edges.map((edge) => {
+    const earlier = before.get(edge.id);
+    if (!earlier?.last_verified) return edge;
+    const { last_verified: earlierDate, ...earlierRest } = earlier;
+    const { last_verified: today, ...rest } = edge;
+    if (canonical(earlierRest) !== canonical(rest)) return edge;
+    return today === earlierDate ? edge : { ...edge, last_verified: earlierDate };
+  });
+  return { ...map, edges };
+}
+
+// Writing keeps generated_at and per-edge last_verified stable when nothing
+// else changed, so an idle scan produces no diff at all.
 export function persistMap({ root, map, paths }) {
   const existing = fs.existsSync(paths.map) ? fs.readFileSync(paths.map, 'utf8') : null;
-  let text = serializeMap(map);
-  if (existing !== null && existing !== text) {
+  let settled = map;
+  if (existing !== null && existing !== serializeMap(map)) {
     try {
       const previous = JSON.parse(existing);
-      if (previous.generated_at) {
-        const candidate = serializeMap({ ...map, generated_at: previous.generated_at });
-        if (candidate === existing) {
-          writeIfChanged(paths.markdown, serializeMarkdown({ ...map, generated_at: previous.generated_at }));
-          return { written: false, map: { ...map, generated_at: previous.generated_at } };
-        }
+      settled = carryVerified(map, previous);
+      if (previous.generated_at && serializeMap({ ...settled, generated_at: previous.generated_at }) === existing) {
+        settled = { ...settled, generated_at: previous.generated_at };
       }
     } catch {
       // Corrupt map: fall through and overwrite.
     }
   }
-  const written = writeIfChanged(paths.map, text);
-  writeIfChanged(paths.markdown, serializeMarkdown(map));
-  return { written, map };
+  const written = writeIfChanged(paths.map, serializeMap(settled));
+  writeIfChanged(paths.markdown, serializeMarkdown(settled));
+  return { written, map: settled };
 }
 
 export async function runScan({ root, incremental = false }) {

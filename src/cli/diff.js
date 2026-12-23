@@ -1,15 +1,20 @@
 import fs from 'node:fs';
 import { bold, dim, line } from '../util/log.js';
 import { describeEdge, diffMaps } from '../core/diff.js';
+import { parseMap } from '../core/format.js';
 
 function readMap(file) {
   if (!fs.existsSync(file)) throw new Error(`no map at ${file}`);
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  try {
+    return parseMap(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`);
+  }
 }
 
 const mark = (symbol) => (symbol === '+' ? '+' : '−');
 
-export function runDiffCommand({ base, head, json = false, exitCode = false }) {
+export function runDiffCommand({ base, head, baseLabel = null, headLabel = null, json = false, exitCode = false }) {
   const before = readMap(base);
   const after = readMap(head);
   const diff = diffMaps(before, after);
@@ -20,8 +25,8 @@ export function runDiffCommand({ base, head, json = false, exitCode = false }) {
     return status;
   }
 
-  line(`${bold('base')}  ${base} (${diff.counts.base.edges} edges)`);
-  line(`${bold('head')}  ${head} (${diff.counts.head.edges} edges)`);
+  line(`${bold('base')}  ${baseLabel || base} (${diff.counts.base.edges} edges)`);
+  line(`${bold('head')}  ${headLabel || head} (${diff.counts.head.edges} edges)`);
 
   if (!diff.contractChanged && !diff.nodes.added.length && !diff.nodes.removed.length
     && !diff.findings.added.length && !diff.findings.removed.length) {
