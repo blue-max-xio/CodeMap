@@ -9,3 +9,4 @@ bench/systems/conformance/.codemap/map.md
 *.log
 .agents_tmp/
 *.tgz
+dist/

@@ -1,0 +1,162 @@
+name: release
+
+# Tag a commit whose package.json version matches the tag (v0.2.0 -> 0.2.0, or
+# a pre-release of it such as v0.2.0-rc1) and this builds the portable archives,
+# writes SHA256SUMS and attaches all four files to the GitHub release. It does
+# not touch npm.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: package (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+          - platform: darwin
+            os: macos-latest
+          - platform: windows
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: tag matches package.json
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag=${GITHUB_REF_NAME#v}
+          # v0.2.0 and pre-release tags of it (v0.2.0-rc1) both build 0.2.0.
+          case $tag in
+            "$version" | "$version"-*) ;;
+            *)
+              echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version"
+              exit 1
+              ;;
+          esac
+          echo "building $version"
+
+      - name: install
+        run: npm ci
+
+      - name: test
+        run: npm test
+
+      - name: bench
+        run: npm run bench
+
+      - name: prune dev dependencies
+        run: npm prune --omit=dev
+
+      - name: stage the payload
+        run: node scripts/release/stage.js ${{ matrix.platform }}
+
+      - name: archive (tar.gz)
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tar -czf "dist/codemap-$version-${{ matrix.platform }}.tar.gz" -C dist "codemap-$version"
+          ls -l dist
+
+      - name: archive (zip)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          Compress-Archive -Path "dist/codemap-$version" -DestinationPath "dist/codemap-$version-windows.zip"
+          Get-ChildItem dist
+
+      - name: unpack and run the archive
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p smoke
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            tar -xf "dist/codemap-$version-windows.zip" -C smoke
+            node "smoke/codemap-$version/bin/codemap.js" --version
+            cmd //c "smoke\\codemap-$version\\codemap.cmd --version"
+          else
+            tar -xzf "dist/codemap-$version-${{ matrix.platform }}.tar.gz" -C smoke
+            "smoke/codemap-$version/codemap" --version
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codemap-${{ matrix.platform }}
+          path: |
+            dist/codemap-*.tar.gz
+            dist/codemap-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: attach the archives
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: write SHA256SUMS
+        shell: bash
+        run: |
+          cd dist
+          count=$(ls -1 | wc -l | tr -d ' ')
+          if [ "$count" -ne 3 ]; then
+            echo "::error::expected 3 archives, found $count"
+            ls -l
+            exit 1
+          fi
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: create or update the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME exists, replacing its assets"
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --verify-tag \
+              --title "codemap $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
+
+      - name: check the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort | tee assets.txt
+          for wanted in linux.tar.gz darwin.tar.gz windows.zip SHA256SUMS; do
+            if ! grep -q "$wanted" assets.txt; then
+              echo "::error::the release is missing $wanted"
+              exit 1
+            fi
+          done

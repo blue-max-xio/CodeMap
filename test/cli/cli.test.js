@@ -6,6 +6,7 @@ import test from 'node:test';
 import { conformance, projectRoot, tempCopy } from '../helpers.js';
 
 const bin = path.join(projectRoot, 'bin/codemap.js');
+const noPosixShell = process.platform === 'win32' && 'needs a POSIX shell to close the pipe';
 
 function cli(args, cwd) {
   return execFileSync(process.execPath, [bin, ...args], { cwd, encoding: 'utf8', env: { ...process.env, CODEMAP_DEBUG: '' } });
@@ -180,7 +181,7 @@ test('a tool called without a required argument is an error, not an empty answer
   }
 });
 
-test('a closed stdout (codemap diff | head) is not a crash', () => {
+test('a closed stdout (codemap diff | head) is not a crash', { skip: noPosixShell }, () => {
   const dir = tempCopy(conformance);
   try {
     const edges = Array.from({ length: 4000 }, (_, index) => ({
