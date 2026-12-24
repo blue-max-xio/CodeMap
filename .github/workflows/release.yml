@@ -94,7 +94,7 @@ jobs:
           if [ "${{ matrix.platform }}" = "windows" ]; then
             tar -xf "dist/codemap-$version-windows.zip" -C smoke
             node "smoke/codemap-$version/bin/codemap.js" --version
-            cmd //c "smoke\\codemap-$version\\codemap.cmd --version"
+            MSYS_NO_PATHCONV=1 cmd /c "smoke\\codemap-$version\\codemap.cmd --version"
           else
             tar -xzf "dist/codemap-$version-${{ matrix.platform }}.tar.gz" -C smoke
             "smoke/codemap-$version/codemap" --version

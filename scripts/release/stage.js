@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Assembles the portable payload the release archives ship: the files
 // `npm pack` publishes, the production dependencies, and a launcher.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,17 +26,21 @@ if (!fs.existsSync(modules)) fail('run npm ci first');
 const leftovers = Object.keys(manifest.devDependencies || {}).filter((name) => fs.existsSync(path.join(modules, name)));
 if (leftovers.length) fail(`node_modules still holds dev dependencies (${leftovers.join(', ')}); run: npm prune --omit=dev`);
 
+// npm is npm.cmd on Windows and a .cmd cannot be spawned without a shell, so
+// the command goes through one; both paths are the repo root and a mkdtemp.
+function packInto(work) {
+  const quote = (value) => (/[\s"]/.test(value) ? `"${value.replace(/"/g, '\\"')}"` : value);
+  const command = ['npm', 'pack', '--pack-destination', work].map(quote).join(' ');
+  return execSync(command, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+}
+
 const payload = path.join(root, 'dist', `codemap-${version}`);
 fs.rmSync(payload, { recursive: true, force: true });
 fs.mkdirSync(payload, { recursive: true });
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-pack-'));
 try {
-  const packed = execFileSync('npm', ['pack', '--pack-destination', work], {
-    cwd: root,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  const packed = packInto(work);
   const tarball = path.join(work, packed.trim().split('\n').pop());
   execFileSync('tar', ['-xzf', tarball, '-C', payload, '--strip-components', '1']);
 } finally {
@@ -79,7 +83,8 @@ node "%~dp0bin\\codemap.js" %*
 `;
 
 if (platform === 'windows') {
-  fs.writeFileSync(path.join(payload, 'codemap.cmd'), CMD_LAUNCHER);
+  // cmd.exe reads batch files line by line and wants CRLF.
+  fs.writeFileSync(path.join(payload, 'codemap.cmd'), CMD_LAUNCHER.replace(/\n/g, '\r\n'));
 } else {
   fs.writeFileSync(path.join(payload, 'codemap'), SH_LAUNCHER, { mode: 0o755 });
 }
