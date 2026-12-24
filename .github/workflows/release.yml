@@ -86,19 +86,28 @@ jobs:
           Compress-Archive -Path "dist/codemap-$version" -DestinationPath "dist/codemap-$version-windows.zip"
           Get-ChildItem dist
 
-      - name: unpack and run the archive
+      # Git Bash ships GNU tar, which cannot read the zip, so Windows unpacks
+      # with Expand-Archive and runs both the script and the batch launcher.
+      - name: unpack and run the archive (windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          Expand-Archive -Path "dist/codemap-$version-windows.zip" -DestinationPath smoke -Force
+          $direct = "$(node "smoke/codemap-$version/bin/codemap.js" --version)".Trim()
+          if ($direct -ne $version) { throw "bin/codemap.js reported $direct, expected $version" }
+          $viaCmd = "$(cmd /c "smoke\codemap-$version\codemap.cmd --version")".Trim()
+          if ($viaCmd -ne $version) { throw "codemap.cmd reported $viaCmd, expected $version" }
+          Write-Host "smoke ok: codemap.js $direct, codemap.cmd $viaCmd"
+
+      - name: unpack and run the archive (tar)
+        if: matrix.platform != 'windows'
         shell: bash
         run: |
           version=$(node -p "require('./package.json').version")
           mkdir -p smoke
-          if [ "${{ matrix.platform }}" = "windows" ]; then
-            tar -xf "dist/codemap-$version-windows.zip" -C smoke
-            node "smoke/codemap-$version/bin/codemap.js" --version
-            MSYS_NO_PATHCONV=1 cmd /c "smoke\\codemap-$version\\codemap.cmd --version"
-          else
-            tar -xzf "dist/codemap-$version-${{ matrix.platform }}.tar.gz" -C smoke
-            "smoke/codemap-$version/codemap" --version
-          fi
+          tar -xzf "dist/codemap-$version-${{ matrix.platform }}.tar.gz" -C smoke
+          "smoke/codemap-$version/codemap" --version
 
       - uses: actions/upload-artifact@v4
         with:
