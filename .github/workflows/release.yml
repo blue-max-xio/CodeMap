@@ -125,6 +125,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      # gh needs a git repository for --verify-tag and --generate-notes; the
+      # other two jobs get theirs from checkout, this one had none.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -147,6 +153,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             echo "release $GITHUB_REF_NAME exists, replacing its assets"
@@ -162,6 +169,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort | tee assets.txt
           for wanted in linux.tar.gz darwin.tar.gz windows.zip SHA256SUMS; do
