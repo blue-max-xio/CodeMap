@@ -46,10 +46,10 @@ trips, so it is the one command that proves the pipeline still works.
 
 ## Publishing
 
-The npm package is `@antony-bluedev/codemap` because the unscoped name `codemap`
-belongs to an unrelated project. The binary stays `codemap`. If you change the
-package name, update the MCP snippets printed by `init` and `scan`, or every
-user will be told to run someone else's package.
+The npm package is `@blue-max-xio/codemap` because the unscoped name `codemap`
+belongs to an unrelated project that also installs a `codemap` binary. The binary
+stays `codemap`. If you change the package name, update the MCP snippets printed
+by `init` and `scan`, or every user will be told to run someone else's package.
 
 ## Real-code checks
 

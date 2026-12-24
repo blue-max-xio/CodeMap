@@ -1,6 +1,6 @@
 {
-  "name": "@antony-bluedev/codemap",
-  "version": "0.3.0",
+  "name": "@blue-max-xio/codemap",
+  "version": "0.2.0",
   "description": "A cross-repo contract map: HTTP routes, Kafka topics, env vars and shared packages, with evidence for every edge",
   "type": "module",
   "bin": {
@@ -41,5 +41,17 @@
     "contracts",
     "ai-agents"
   ],
-  "license": "MIT"
+  "author": "Antony <blueinc.hq@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blue-max-xio/CodeMap.git"
+  },
+  "homepage": "https://github.com/blue-max-xio/CodeMap#readme",
+  "bugs": {
+    "url": "https://github.com/blue-max-xio/CodeMap/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

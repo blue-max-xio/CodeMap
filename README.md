@@ -113,9 +113,18 @@ Any MCP client works — same command and absolute paths:
 { "mcpServers": { "codemap": { "command": "node", "args": ["/abs/path/CodeMap/bin/codemap.js", "mcp", "/abs/path/my-platform"] } } }
 ```
 
-The npm package (`@antony-bluedev/codemap`, binary `codemap`) is not published yet,
-which is why every command above runs from the checkout. Once it is,
-`npx @antony-bluedev/codemap` replaces `node bin/codemap.js`.
+## Install
+
+```bash
+npx @blue-max-xio/codemap scan ../my-platform   # run it without installing
+npm i -g @blue-max-xio/codemap                  # or put the `codemap` binary on your PATH
+```
+
+This is 0.2.0, the first public release. The unrelated npm package `codemap`
+also installs a `codemap` binary, so if you have both installed, run
+`npx @blue-max-xio/codemap` to be sure you get this one. Every command in this
+README also works from a checkout, with `node bin/codemap.js` in place of
+`codemap`.
 
 ## What you get, by moment
 

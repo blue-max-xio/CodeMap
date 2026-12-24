@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.2.0
 
 First public release.
 
@@ -38,7 +38,7 @@ First public release.
   trace; it now names the port and suggests `--port`.
 - Piping the CLI into `head` killed the process with an unhandled `EPIPE` stack
   trace; a closed stdout now ends the process quietly.
-- `init` and `scan` printed MCP wiring that ran `npx -y @antony-bluedev/codemap`,
+- `init` and `scan` printed MCP wiring that ran `npx -y @blue-max-xio/codemap`,
   which 404s until the package is published. They now print the path to the
   binary that is actually running.
 - `codemap diff` on a malformed map reported the parser message without the
