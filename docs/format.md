@@ -167,7 +167,7 @@ endpoint is expected.
 {
   "version": 1,
   "corrections": [
-    { "edge_id": "e:4aed08506fd6", "action": "suppress", "reason": "dynamic router", "author": "ana", "created_at": "2026-03-04" }
+    { "edge_id": "e:4aed08506fd6", "action": "suppress", "reason": "dynamic router", "author": "sam", "created_at": "2026-03-04" }
   ]
 }
 ```
