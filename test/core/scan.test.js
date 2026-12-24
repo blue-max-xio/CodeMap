@@ -26,6 +26,37 @@ test('scanning the conformance system produces the expected cross-repo edges', a
   assert.ok(findings.includes('env_conflicting_defaults'), findings.join(','));
 });
 
+test('a checkout with CRLF line endings maps the same as one with LF', async () => {
+  const root = tempCopy(conformance);
+  for (const file of filesUnder(root)) {
+    const bytes = fs.readFileSync(file);
+    if (bytes.includes(0) || bytes.includes('\r\n')) continue;
+    fs.writeFileSync(file, bytes.toString('utf8').replace(/\r?\n/g, '\r\n'));
+  }
+  await runScan({ root });
+  const map = readMap(root);
+
+  const findings = map.findings.map((finding) => finding.kind);
+  assert.ok(findings.includes('env_conflicting_defaults'), findings.join(','));
+
+  const configured = map.edges
+    .filter((edge) => edge.type === 'configures')
+    .flatMap((edge) => edge.attrs?.values || [edge.attrs?.value]);
+  assert.ok(configured.includes('kafka:9092'), configured.join(','));
+  assert.ok(configured.includes('postgres://localhost/payments'), configured.join(','));
+});
+
+function filesUnder(dir) {
+  const found = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '.codemap') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...filesUnder(full));
+    else found.push(full);
+  }
+  return found;
+}
+
 test('an idle rescan writes identical bytes', async () => {
   const root = tempCopy(conformance);
   await runScan({ root });

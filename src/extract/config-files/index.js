@@ -3,6 +3,12 @@ import path from 'node:path';
 
 const KEY_VALUE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 
+// A CRLF line would end in \r, which `.` does not match, so every
+// `key=value` and `ENV key value` line in a Windows checkout was being skipped.
+function splitLines(source) {
+  return source.split(/\r?\n/);
+}
+
 function unquote(value) {
   const trimmed = value.trim();
   if (trimmed.length >= 2 && (trimmed[0] === '"' || trimmed[0] === "'") && trimmed[trimmed.length - 1] === trimmed[0]) {
@@ -13,7 +19,7 @@ function unquote(value) {
 
 export function extractDotenv({ file, source }) {
   const facts = [];
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   for (const [index, raw] of lines.entries()) {
     if (!raw.trim() || raw.trim().startsWith('#')) continue;
     const match = raw.match(KEY_VALUE);
@@ -31,7 +37,7 @@ export function extractDotenv({ file, source }) {
 
 export function extractDockerfile({ source }) {
   const facts = [];
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   for (const [index, raw] of lines.entries()) {
     const match = raw.match(/^\s*ENV\s+([A-Za-z_][A-Za-z0-9_]*)[\s=]+(.*)$/);
     if (!match) continue;
