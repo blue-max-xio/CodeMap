@@ -115,16 +115,44 @@ Any MCP client works — same command and absolute paths:
 
 ## Install
 
+Node.js 20 or newer is required. The installers check for it and stop with a
+message if `node` is missing or too old.
+
+Linux and macOS:
+
 ```bash
-npx @blue-max-xio/codemap scan ../my-platform   # run it without installing
-npm i -g @blue-max-xio/codemap                  # or put the `codemap` binary on your PATH
+curl -fsSL https://raw.githubusercontent.com/blue-max-xio/CodeMap/main/install.sh | sh
 ```
 
-This is 0.2.0, the first public release. The unrelated npm package `codemap`
-also installs a `codemap` binary, so if you have both installed, run
-`npx @blue-max-xio/codemap` to be sure you get this one. Every command in this
-README also works from a checkout, with `node bin/codemap.js` in place of
-`codemap`.
+Windows, from PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/blue-max-xio/CodeMap/main/install.ps1 | iex
+```
+
+Each one downloads the archive for your platform from the
+[latest release](https://github.com/blue-max-xio/CodeMap/releases/latest),
+checks it against the release's `SHA256SUMS`, and installs nothing if the digest
+does not match. Then:
+
+```bash
+codemap scan ../my-platform
+```
+
+`install.sh` installs into `~/.local` — the launcher at `~/.local/bin/codemap`,
+the payload in `~/.local/lib/codemap` — and takes `--prefix <dir>` to install
+elsewhere. `install.ps1` installs into `%LOCALAPPDATA%\codemap` and takes
+`-Prefix <dir>` and `-AddToPath`, which appends its `bin` to your user PATH.
+Both take `--version`/`-Version` to install a specific tag instead of the
+latest.
+
+Not on npm yet. `@blue-max-xio/codemap` is the name it will publish under, but
+nothing is on the registry, so `npx @blue-max-xio/codemap` and
+`npm i -g @blue-max-xio/codemap` will not find it. The release archives above
+are the install path for 0.2.0.
+
+Every command in this README also works from a checkout, with
+`node bin/codemap.js` in place of `codemap`.
 
 ## What you get, by moment
 
@@ -338,7 +366,7 @@ No build step. Grammars are vendored as WASM and loaded from `grammars/`, so
 nothing compiles or downloads at install time.
 
 ```bash
-npm test          # extractor, linker, CLI and MCP tests
+npm test          # extractor, linker, CLI and MCP tests (needs Node 22 today)
 npm run bench     # conformance fixture against hand-written ground truth
 codemap view --static   # export a single self-contained HTML page
 ```
