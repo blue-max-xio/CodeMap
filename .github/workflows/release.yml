@@ -36,7 +36,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # `npm test` passes a glob to --test, which Node 20 does not expand.
+          node-version: '22'
           cache: npm
 
       - name: tag matches package.json
